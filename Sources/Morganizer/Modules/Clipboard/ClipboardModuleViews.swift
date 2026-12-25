@@ -16,11 +16,12 @@ struct ClipboardExpandedView: View {
     @ObservedObject var module: ClipboardModule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
-            searchField
-            actionRow
+        VStack(spacing: MorganizerTheme.Spacing.xxs) {
+            if !module.entries.isEmpty || !module.searchQuery.isEmpty {
+                searchField
+                Divider()
+            }
             entryList
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -33,40 +34,47 @@ struct ClipboardExpandedView: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
-        }
-        .padding(.horizontal, MorganizerTheme.Spacing.md)
-        .padding(.vertical, MorganizerTheme.Spacing.sm)
-        .morganizerGlassRow(interactive: true)
-    }
-
-    private var actionRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.md) {
+            if !module.searchQuery.isEmpty {
+                IconButton(systemImage: "xmark.circle.fill", accessibilityLabel: "Clear search") {
+                    module.searchQuery = ""
+                }
+            }
+            Text(module.entries.count == 1 ? "1 item" : "\(module.entries.count) items")
+                .font(.system(size: 11))
+                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                .fixedSize()
             Button("Clear unpinned") {
                 module.clearUnpinnedHistory()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(MorganizerTheme.ColorToken.accent)
-            .disabled(module.entries.allSatisfy(\.isPinned) || module.entries.isEmpty)
-
-            Spacer(minLength: 0)
-
-            Text("\(module.entries.count) items")
-                .font(.system(size: 11))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+            .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+            .disabled(module.entries.allSatisfy(\.isPinned))
+            .fixedSize()
         }
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+        .frame(height: 30)
     }
 
     private var entryList: some View {
         Group {
             if module.filteredEntries.isEmpty {
-                Text(module.searchQuery.isEmpty ? "Copy text to build history." : "No matches")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(spacing: MorganizerTheme.Spacing.xs) {
+                    Image(systemName: module.searchQuery.isEmpty ? "doc.on.clipboard" : "magnifyingglass")
+                        .font(.system(size: 26))
+                        .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                        .padding(.bottom, MorganizerTheme.Spacing.xxs)
+                    Text(module.searchQuery.isEmpty ? "No clips yet" : "No matches")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text(module.searchQuery.isEmpty ? "Copy text to see it here." : "Try another search.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: MorganizerTheme.Spacing.xs) {
+                    LazyVStack(spacing: 0) {
                         ForEach(module.filteredEntries) { entry in
                             ClipboardEntryRow(entry: entry, module: module)
                         }
@@ -82,30 +90,38 @@ private struct ClipboardEntryRow: View {
     @ObservedObject var module: ClipboardModule
 
     var body: some View {
-        HStack(alignment: .top, spacing: MorganizerTheme.Spacing.sm) {
-            VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xxs) {
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
+            Button {
+                module.copyBack(id: entry.id)
+            } label: {
                 Text(entry.text)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .truncationMode(.tail)
-                Text(entry.capturedAt, style: .time)
-                    .font(.system(size: 10))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.plain)
+            .help(entry.text)
+            Text(entry.capturedAt, style: .time)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                .fixedSize()
             IconButton(
                 systemImage: entry.isPinned ? "pin.fill" : "pin",
                 accessibilityLabel: entry.isPinned ? "Unpin clip" : "Pin clip"
             ) {
                 module.togglePin(id: entry.id)
             }
-            IconButton(systemImage: "arrow.uturn.backward", accessibilityLabel: "Copy back to clipboard") {
+            .opacity(entry.isPinned ? 1 : 0.65)
+            IconButton(systemImage: "doc.on.doc", accessibilityLabel: "Copy back to clipboard") {
                 module.copyBack(id: entry.id)
             }
         }
-        .padding(MorganizerTheme.Spacing.sm)
-        .morganizerGlassRow()
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+        .frame(height: 36)
+        .morganizerGlassRow(interactive: true)
     }
 }
 

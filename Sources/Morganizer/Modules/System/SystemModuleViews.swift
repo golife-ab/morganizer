@@ -23,9 +23,14 @@ struct SystemCompactView: View {
 struct SystemExpandedView: View {
     @ObservedObject var module: SystemModule
 
+    private var showsStatus: Bool {
+        module.keyboardCleaningActive || module.accessibilityNeeded || module.keyboardLockFailed
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
+        VStack(alignment: .leading, spacing: showsStatus ? 8 : 16) {
             gaugeRow
+                .frame(maxHeight: .infinity)
             toggleRow
             if module.keyboardCleaningActive {
                 keyboardUnlockRow
@@ -50,14 +55,14 @@ struct SystemExpandedView: View {
                 detail: cpuDetail
             )
             SystemRingGauge(
-                title: "MEM",
+                title: "Memory",
                 color: .cyan,
                 fraction: module.metrics.memoryFraction,
                 percentText: "\(module.metrics.memoryPercent)%",
                 detail: memoryDetail
             )
             SystemRingGauge(
-                title: "DISK",
+                title: "Disk",
                 color: .orange,
                 fraction: module.metrics.diskFraction,
                 percentText: "\(module.metrics.diskPercent)%",
@@ -106,9 +111,16 @@ struct SystemExpandedView: View {
             .foregroundStyle(.white)
         }
         .toggleStyle(.switch)
-        .padding(.horizontal, MorganizerTheme.Spacing.lg)
-        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
-        .morganizerGlassCard(interactive: true)
+        .controlSize(.small)
+        .tint(MorganizerTheme.ColorToken.accent)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .frame(height: 42)
+        .background(.white.opacity(0.08), in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(MorganizerTheme.specularBorder, lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
     }
 
     private var keyboardUnlockRow: some View {
@@ -155,7 +167,7 @@ struct SystemExpandedView: View {
 
     private var accessibilityPrompt: some View {
         HStack(spacing: MorganizerTheme.Spacing.md) {
-            Text("Allow Accessibility to temporarily block key presses. Mouse clicks still work.")
+            Text("Allow key blocking while cleaning. Mouse clicks still work.")
                 .font(.system(size: 12))
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -192,39 +204,44 @@ private struct SystemRingGauge: View {
     let detail: String
 
     var body: some View {
-        VStack(spacing: MorganizerTheme.Spacing.sm) {
+        VStack(spacing: 8) {
             ZStack {
                 Circle()
-                    .strokeBorder(.white.opacity(0.12), lineWidth: 6)
+                    .strokeBorder(color.opacity(0.16), lineWidth: 7)
                 Circle()
-                    .inset(by: 3)
+                    .inset(by: 3.5)
                     .trim(from: 0, to: fraction)
                     .stroke(
                         color.gradient,
-                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
                     .animation(.easeInOut(duration: 0.45), value: fraction)
                 VStack(spacing: 2) {
                     Text(percentText)
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .font(.system(size: 23, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
-                    Text(title)
+                    Text(title.uppercased())
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(0.6)
-                        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                        .foregroundStyle(color)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
             }
-            .frame(width: 80, height: 80)
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: 96, maxHeight: 96)
             Text(detail)
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .layoutPriority(1)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .morganizerGlassCard()
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(percentText), \(detail)")

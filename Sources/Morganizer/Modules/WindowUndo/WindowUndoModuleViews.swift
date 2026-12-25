@@ -16,34 +16,39 @@ struct WindowUndoExpandedView: View {
     @ObservedObject var module: WindowUndoModule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
+        VStack(spacing: MorganizerTheme.Spacing.xxs) {
+            if module.entries.isEmpty {
+                emptyState
+            } else {
+                actionRow
+                Divider()
+                entryList
+            }
             if !module.isAccessibilityTrusted {
                 permissionBanner
             }
-            actionRow
-            entryList
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { module.refreshAccessibilityStatus() }
     }
 
     private var permissionBanner: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xs) {
-            Text("Accessibility access is needed to read window titles and document paths.")
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
+            Image(systemName: "accessibility")
+            Text("Allow access to read window titles and document paths.")
                 .font(.system(size: 12))
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             Button("Open Accessibility Settings") {
                 module.openAccessibilitySettings()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            .fixedSize()
         }
-        .padding(MorganizerTheme.Spacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .morganizerGlassRow()
+        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        .frame(minHeight: 28)
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
     }
 
     private var actionRow: some View {
@@ -54,7 +59,6 @@ struct WindowUndoExpandedView: View {
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(MorganizerTheme.ColorToken.accent)
-            .disabled(module.entries.isEmpty)
             .keyboardShortcut("z", modifiers: [.control, .option])
 
             Text(WindowUndoShortcut.displayLabel)
@@ -63,34 +67,41 @@ struct WindowUndoExpandedView: View {
 
             Spacer(minLength: 0)
 
+            Text(module.entries.count == 1 ? "1 item" : "\(module.entries.count) items")
+                .font(.system(size: 11))
+                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             Button("Clear") {
                 module.clearHistory()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            .disabled(module.entries.isEmpty)
+        }
+        .frame(height: 30)
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+    }
 
-            Text("\(module.entries.count) items")
-                .font(.system(size: 11))
+    private var emptyState: some View {
+        VStack(spacing: MorganizerTheme.Spacing.xs) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 26))
+                .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                .padding(.bottom, MorganizerTheme.Spacing.xxs)
+            Text("No recently closed windows")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+            Text("Press \(WindowUndoShortcut.displayLabel) to reopen the last window or app you closed.")
+                .font(.system(size: 12))
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var entryList: some View {
-        Group {
-            if module.entries.isEmpty {
-                Text("Closed windows and apps appear here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: MorganizerTheme.Spacing.xs) {
-                        ForEach(module.entries) { entry in
-                            WindowUndoEntryRow(entry: entry, module: module)
-                        }
-                    }
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(module.entries) { entry in
+                    WindowUndoEntryRow(entry: entry, module: module)
                 }
             }
         }
@@ -102,26 +113,33 @@ private struct WindowUndoEntryRow: View {
     @ObservedObject var module: WindowUndoModule
 
     var body: some View {
-        HStack(alignment: .top, spacing: MorganizerTheme.Spacing.sm) {
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
             Button {
                 module.reopen(id: entry.id)
             } label: {
-                VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xxs) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(entry.displayTitle)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Text(subtitle)
-                        .font(.system(size: 10))
-                        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
+            Text(WindowUndoFormatting.relativeTimestamp(from: entry.closedAt))
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                .fixedSize()
             IconButton(systemImage: "arrow.uturn.backward", accessibilityLabel: "Reopen") {
                 module.reopen(id: entry.id)
             }
@@ -129,12 +147,13 @@ private struct WindowUndoEntryRow: View {
                 module.removeEntry(id: entry.id)
             }
         }
-        .padding(MorganizerTheme.Spacing.sm)
-        .morganizerGlassRow()
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+        .frame(height: 48)
+        .morganizerGlassRow(interactive: true)
     }
 
     private var subtitle: String {
-        var parts = [entry.appName, WindowUndoFormatting.relativeTimestamp(from: entry.closedAt)]
+        var parts = entry.displayTitle == entry.appName ? [] : [entry.appName]
         if let documentURL = entry.documentURL {
             parts.append(documentURL.path)
         }

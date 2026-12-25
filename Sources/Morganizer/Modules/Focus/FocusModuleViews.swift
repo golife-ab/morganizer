@@ -16,36 +16,26 @@ struct FocusExpandedView: View {
     @ObservedObject var module: FocusModule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
-            timerCard
-            HStack(spacing: MorganizerTheme.Spacing.md) {
-                presetRow
+        VStack(spacing: 14) {
+            presetRow
+            HStack(spacing: 18) {
+                Text(FocusTimeFormatting.clockString(totalSeconds: module.remainingSeconds))
+                    .font(.system(size: 68, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(phaseLabel)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                Spacer(minLength: 0)
                 controlsRow
             }
-            .frame(height: MorganizerTheme.Size.iconButton)
+            .frame(height: 78)
             calendarRow
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private var timerCard: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xs) {
-            Text(module.selectedPreset.title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            Text(FocusTimeFormatting.clockString(totalSeconds: module.remainingSeconds))
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-            Text(phaseLabel)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(MorganizerTheme.ColorToken.accent.opacity(0.9))
-        }
-        .padding(MorganizerTheme.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .morganizerGlassRow()
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var phaseLabel: String {
@@ -57,29 +47,21 @@ struct FocusExpandedView: View {
     }
 
     private var presetRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: MorganizerTheme.Spacing.xs) {
-                ForEach(FocusTimerPreset.catalog) { preset in
-                    Button {
-                        module.selectPreset(preset)
-                    } label: {
-                        Text(preset.title)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(
-                                module.selectedPreset == preset ? Color.white : MorganizerTheme.ColorToken.secondaryText
-                            )
-                            .padding(.horizontal, MorganizerTheme.Spacing.sm)
-                            .padding(.vertical, MorganizerTheme.Spacing.xxs)
-                            .morganizerGlass(
-                                in: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                                tint: module.selectedPreset == preset
-                                    ? MorganizerTheme.ColorToken.accent.opacity(0.28)
-                                    : MorganizerTheme.ColorToken.islandInnerSurface,
-                                interactive: true
-                            )
-                    }
-                    .buttonStyle(.plain)
+        HStack(spacing: 8) {
+            ForEach(FocusTimerPreset.catalog) { preset in
+                let selected = module.selectedPreset == preset
+                Button {
+                    module.selectPreset(preset)
+                } label: {
+                    Text(preset.title)
+                        .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? Color.white : MorganizerTheme.ColorToken.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                        .background(selected ? MorganizerTheme.ColorToken.tabSelected : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }
@@ -90,24 +72,38 @@ struct FocusExpandedView: View {
                 module.resetTimer()
             }
 
-            IconButton(
-                systemImage: module.phase == .running ? "pause.fill" : "play.fill",
-                accessibilityLabel: module.phase == .running ? "Pause timer" : "Start timer"
-            ) {
+            Button {
                 if module.phase == .running {
                     module.pauseTimer()
                 } else {
                     module.startTimer()
                 }
+            } label: {
+                Image(systemName: module.phase == .running ? "pause.fill" : "play.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .frame(width: 52, height: 52)
+                    .background(.white, in: Circle())
+                    .padding(6)
+                    .overlay {
+                        Circle().stroke(.white.opacity(0.12), lineWidth: 3)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(module.remainingSeconds) / CGFloat(module.selectedPreset.durationSeconds))
+                            .stroke(MorganizerTheme.ColorToken.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(module.phase == .running ? "Pause timer" : "Start timer")
+            .help(module.phase == .running ? "Pause timer" : "Start timer")
         }
     }
 
     private var calendarRow: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xxs) {
-            Text("Next on calendar")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        HStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .accessibilityLabel("Next on calendar")
             if module.calendarAccessNotDetermined {
                 Button("Allow calendar access") {
                     module.requestCalendarAccess()
@@ -116,23 +112,20 @@ struct FocusExpandedView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(MorganizerTheme.ColorToken.accent)
             } else if module.calendarAccessDenied {
-                Text("Calendar access denied. Enable in System Settings to see upcoming events.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .lineLimit(2)
+                Text("Calendar access denied. Enable it in System Settings.")
             } else if module.nextEvent.isEmpty {
-                Text("No upcoming events in the next day.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .lineLimit(1)
+                Text("No events in the next 24 hours")
             } else {
-                Text("\(module.nextEvent.title) · \(nextEventTime)")
-                    .font(.system(size: 12))
+                Text("Next at \(nextEventTime)")
+                    .fixedSize()
+                Text(module.nextEvent.title)
                     .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
             }
         }
+        .lineLimit(1)
+        .font(.system(size: 13))
+        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
     }
 
     private var nextEventTime: String {

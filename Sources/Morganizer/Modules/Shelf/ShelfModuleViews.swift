@@ -17,69 +17,66 @@ struct ShelfExpandedView: View {
     @ObservedObject var module: ShelfModule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
-            headerRow
-            dropZone
-            itemList
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private var headerRow: some View {
-        HStack {
-            Text("File shelf")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Spacer(minLength: MorganizerTheme.Spacing.sm)
-            Button("Clear all") {
-                module.clearAll()
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            .disabled(module.items.isEmpty)
-        }
-    }
-
-    private var dropZone: some View {
-        RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-            .strokeBorder(
-                module.isDropTargeted ? MorganizerTheme.ColorToken.accent : MorganizerTheme.ColorToken.pillStroke,
-                style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
-            )
-            .morganizerGlassRow(interactive: true)
-            .frame(height: 52)
-            .overlay {
-                Text("Drop files here")
+        VStack(spacing: MorganizerTheme.Spacing.xxs) {
+            if module.items.isEmpty {
+                dropZone
+            } else {
+                HStack(spacing: MorganizerTheme.Spacing.md) {
+                    dropZone.frame(height: 36)
+                    Button("Clear all") {
+                        module.clearAll()
+                    }
+                    .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .lineLimit(1)
-            }
-            .onDrop(of: [UTType.fileURL], isTargeted: $module.isDropTargeted) { providers in
-                module.acceptDrop(providers: providers)
-                return true
-            }
-    }
-
-    private var itemList: some View {
-        Group {
-            if module.items.isEmpty {
-                Text("Drag files out to the Finder or another app.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .lineLimit(2)
-            } else {
+                    .padding(.trailing, MorganizerTheme.Spacing.sm)
+                }
                 ScrollView {
-                    LazyVStack(spacing: MorganizerTheme.Spacing.xs) {
+                    LazyVStack(spacing: 0) {
                         ForEach(module.items) { item in
                             ShelfItemRow(module: module, item: item)
                         }
                     }
                 }
-                .frame(maxHeight: 120)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var dropZone: some View {
+        let empty = module.items.isEmpty
+        let targeted = module.isDropTargeted
+        let accent = MorganizerTheme.ColorToken.accent
+        let shape = RoundedRectangle(cornerRadius: empty ? MorganizerTheme.Radius.innerSurface : MorganizerTheme.Radius.button, style: .continuous)
+        let layout = empty ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Image(systemName: targeted ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
+                .font(.system(size: empty ? 30 : 15, weight: .medium))
+                .foregroundStyle(accent)
+                .padding(.bottom, empty ? 4 : 0)
+                .offset(y: targeted && empty ? 3 : 0)
+            Text(targeted ? "Release to add files" : "Drop files here")
+                .font(.system(size: empty ? 15 : 12, weight: .semibold))
+                .foregroundStyle(.white)
+            if empty {
+                Text("Drag them out to use in another app.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(shape.fill(targeted ? accent.opacity(0.15) : Color.white.opacity(0.035)))
+        .overlay {
+            shape.strokeBorder(
+                targeted ? accent : Color.white.opacity(0.24),
+                style: StrokeStyle(lineWidth: targeted ? 2 : 1, lineCap: .round, dash: targeted ? [] : [5, 5])
+            )
+        }
+        .animation(.easeOut(duration: 0.16), value: targeted)
+        .contentShape(Rectangle())
+        .onDrop(of: [UTType.fileURL], isTargeted: $module.isDropTargeted) { providers in
+            module.acceptDrop(providers: providers)
+            return true
         }
     }
 }
@@ -93,9 +90,9 @@ private struct ShelfItemRow: View {
         HStack(spacing: MorganizerTheme.Spacing.sm) {
             Image(systemName: "doc.fill")
                 .foregroundStyle(MorganizerTheme.ColorToken.accent.opacity(0.85))
-                .font(.system(size: 11))
+                .font(.system(size: 15))
             Text(item.displayName)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -111,8 +108,9 @@ private struct ShelfItemRow: View {
             }
         }
         .padding(.horizontal, MorganizerTheme.Spacing.sm)
-        .padding(.vertical, MorganizerTheme.Spacing.xs)
-        .morganizerGlassRow()
+        .frame(height: 36)
+        .contentShape(Rectangle())
+        .morganizerGlassRow(interactive: true)
         .onDrag {
             let provider = NSItemProvider(object: fileURL as NSURL)
             provider.suggestedName = item.displayName

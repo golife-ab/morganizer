@@ -57,88 +57,121 @@ struct HUDExpandedView: View {
     @ObservedObject var module: HUDModule
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
-            HUDVolumeControlCard(module: module)
-            HUDBrightnessControlCard(module: module)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct HUDVolumeControlCard: View {
-    @ObservedObject var module: HUDModule
-
-    private var volume: HUDVolumeSnapshot { module.volume }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
-            HStack {
-                Label("Volume", systemImage: "speaker.wave.2.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text(volume.canControl ? "\(volume.effectivePercent)%" : "Unavailable")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                muteButton
-            }
-            Slider(
+        let volume = module.volume
+        let brightness = module.brightness
+        VStack(spacing: 22) {
+            HUDLevelControl(
+                title: "Volume",
+                icon: volume.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                percent: volume.effectivePercent,
+                available: volume.canControl,
                 value: Binding(
-                    get: { Double(volume.scalar) },
-                    set: { module.setVolumeScalar(Float($0)) }
+                    get: { module.volume.isMuted ? 0 : module.volume.scalar },
+                    set: { module.setVolumeScalar($0) }
                 ),
-                in: 0 ... 1
+                muted: volume.isMuted,
+                toggleMute: { module.toggleMute() }
             )
-            .disabled(!volume.canControl)
-        }
-        .padding(MorganizerTheme.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .morganizerGlassRow(interactive: true)
-    }
-
-    @ViewBuilder
-    private var muteButton: some View {
-        if volume.canControl {
-            IconButton(systemImage: volume.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", accessibilityLabel: volume.isMuted ? "Unmute" : "Mute") {
-                module.toggleMute()
-            }
-        }
-    }
-}
-
-private struct HUDBrightnessControlCard: View {
-    @ObservedObject var module: HUDModule
-
-    private var brightness: HUDBrightnessSnapshot { module.brightness }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
-            HStack {
-                Label("Brightness", systemImage: "sun.max.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text(brightness.canControl ? "\(brightness.displayPercent)%" : "Unavailable")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            }
-            Slider(
+            HUDLevelControl(
+                title: "Brightness",
+                icon: "sun.max.fill",
+                percent: brightness.displayPercent,
+                available: brightness.canControl,
                 value: Binding(
-                    get: { Double(brightness.scalar) },
-                    set: { module.setBrightnessScalar(Float($0)) }
-                ),
-                in: 0 ... 1
+                    get: { module.brightness.scalar },
+                    set: { module.setBrightnessScalar($0) }
+                )
             )
-            .disabled(!brightness.canControl)
-            Text(brightness.canControl
-                ? "Controls built-in display brightness via IOKit display parameters."
+            .help(brightness.canControl
+                ? "Adjust built-in display brightness"
                 : "Brightness control is not available on this display configuration.")
-                .font(.system(size: 11))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
         }
-        .padding(MorganizerTheme.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .morganizerGlassRow(interactive: true)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct HUDLevelControl: View {
+    let title: String
+    let icon: String
+    let percent: Int
+    let available: Bool
+    @Binding var value: Float
+    var muted = false
+    var toggleMute: (() -> Void)?
+    @GestureState private var dragValue: Float?
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .frame(width: 22)
+                Text(title)
+                Spacer()
+                if available, let toggleMute {
+                    Button(muted ? "Unmute" : "Mute", action: toggleMute)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
+                        .font(.system(size: 12, weight: .medium))
+                }
+                Text(available ? "\(dragValue.map { Int(($0 * 100).rounded()) } ?? percent)%" : "Unavailable")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                    .frame(minWidth: 48, alignment: .trailing)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(height: 24)
+            track
+                .disabled(!available)
+                .opacity(available ? 1 : 0.5)
+        }
+    }
+
+    private var track: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let level = available ? CGFloat(dragValue ?? value) : 0
+            let position = min(width, max(0, level * width))
+            ZStack(alignment: .leading) {
+                Color.white.opacity(hovering ? 0.2 : 0.13)
+                LinearGradient(colors: [.white, .white.opacity(0.84)], startPoint: .top, endPoint: .bottom)
+                    .frame(width: position)
+                if position > 20 {
+                    Capsule()
+                        .fill(.black.opacity(dragValue == nil ? 0.28 : 0.55))
+                        .frame(width: 3, height: 14)
+                        .offset(x: position - 12)
+                }
+            }
+            .clipShape(Capsule())
+            .overlay { Capsule().strokeBorder(MorganizerTheme.specularBorder, lineWidth: 0.5) }
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 && available }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($dragValue) { drag, state, _ in
+                        state = Float(min(1, max(0, drag.location.x / max(1, width))))
+                    }
+                    .onChanged { drag in
+                        value = Float(min(1, max(0, drag.location.x / max(1, width))))
+                    }
+            )
+        }
+        .frame(height: 34)
+        .focusable()
+        .onMoveCommand { direction in
+            switch direction {
+            case .left, .down: value = max(0, value - 0.05)
+            case .right, .up: value = min(1, value + 0.05)
+            default: break
+            }
+        }
+        .accessibilityRepresentation {
+            Slider(value: $value, in: 0 ... 1) { Text(title) }
+        }
     }
 }
