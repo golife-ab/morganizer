@@ -11,13 +11,13 @@ struct IslandExpandedHub: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 12) {
             headerBar
             moduleContent
         }
-        .padding(.top, NotchLayout.compactBodyHeight(for: screenGeometry) + 12)
-        .padding(.horizontal, 40)
-        .padding(.bottom, 24)
+        .padding(.top, NotchLayout.compactBodyHeight(for: screenGeometry) + 8)
+        .padding(.horizontal, 34)
+        .padding(.bottom, 16)
     }
 
     private var headerBar: some View {
@@ -32,7 +32,7 @@ struct IslandExpandedHub: View {
                 viewModel.collapse()
             }
         }
-        .frame(height: 40)
+        .frame(height: 36)
         .overlay {
             if let activeModule {
                 HStack(spacing: 2) {
@@ -55,7 +55,7 @@ struct IslandExpandedHub: View {
             Image(systemName: module.systemImage)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(selected || hovering ? .white : MorganizerTheme.ColorToken.secondaryText)
-                .frame(width: 42, height: 34)
+                .frame(width: 38, height: 30)
                 .contentShape(Rectangle())
                 .background {
                     if selected {

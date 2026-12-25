@@ -73,6 +73,16 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry), geometry.notchHeight)
     }
 
+    func testExpandedHubKeepsSameContentHeightBelowMenuBarAndNotch() {
+        let plain = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        let plainSize = NotchLayout.expandedPanelSize(for: plain)
+        let notchedSize = NotchLayout.expandedPanelSize(for: notchedGeometry(height: 37))
+
+        XCTAssertEqual(plainSize, NSSize(width: 636, height: 268))
+        XCTAssertEqual(notchedSize.width, plainSize.width)
+        XCTAssertEqual(notchedSize.height - 37, plainSize.height - NotchLayout.nonNotchCompactHeight)
+    }
+
     func testExpandedSilhouetteLeavesEarsAndBottomCornersClear() {
         let screen = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 37)
         let size = NotchLayout.expandedPanelSize(for: screen)
@@ -95,8 +105,19 @@ final class NotchLayoutTests: XCTestCase {
         let panel = NotchLayout.compactPanelSize(for: geometry, liveActivity: false)
         XCTAssertEqual(visual.width, geometry.notchWidth)
         XCTAssertEqual(visual.height, 37)
-        XCTAssertEqual(panel.width, visual.width + 2 * NotchLayout.idleHoverSlop)
-        XCTAssertEqual(panel.height, visual.height + NotchLayout.idleHoverBottomSlop)
+        XCTAssertEqual(panel.width, visual.width + 4)
+        XCTAssertEqual(panel.height, visual.height + 1)
+    }
+
+    func testIdleHoverFrameHugsNotchAtTopOfScreen() {
+        let screen = notchedGeometry(height: 37)
+        let frame = NotchLayout.frame(
+            for: NotchLayout.compactPanelSize(for: screen), expanded: false, screen: screen
+        )
+        XCTAssertEqual(frame.minX, screen.frame.midX - screen.notchWidth / 2 - 2)
+        XCTAssertEqual(frame.maxX, screen.frame.midX + screen.notchWidth / 2 + 2)
+        XCTAssertEqual(frame.maxY, screen.frame.maxY)
+        XCTAssertEqual(frame.minY, screen.frame.maxY - screen.notchHeight - 1)
     }
 
     func testNotchedLiveActivityUsesTightWingsFlushWithNotchHeight() {

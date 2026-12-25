@@ -7,9 +7,11 @@ struct MediaCompactView: View {
 
     var body: some View {
         HStack(spacing: MorganizerTheme.Spacing.xxs) {
-            Image(systemName: snapshot.isPlaying ? "waveform" : "music.note")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 11, weight: .semibold))
+            MediaArtwork(image: module.artwork, size: 16, radius: 4) {
+                Image(systemName: snapshot.isPlaying ? "waveform" : "music.note")
+                    .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                    .font(.system(size: 11, weight: .semibold))
+            }
             Text(snapshot.isIdle ? "Media" : snapshot.title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
@@ -27,9 +29,10 @@ struct MediaExpandedView: View {
     private var devices: [AudioOutputDevice] { module.outputDevices }
 
     var body: some View {
-        HStack(spacing: 24) {
-            HorizonArtwork()
-                .frame(width: 156, height: 156)
+        HStack(spacing: 20) {
+            MediaArtwork(image: module.artwork, size: 144, radius: 18) {
+                HorizonArtwork()
+            }
             VStack(alignment: .leading, spacing: 0) {
                 metadata
                 Spacer(minLength: 8)
@@ -39,9 +42,9 @@ struct MediaExpandedView: View {
                     outputPicker
                 }
             }
-            .frame(height: 144)
+            .frame(height: 136)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -147,6 +150,33 @@ struct MediaExpandedView: View {
     }
 }
 
+private struct MediaArtwork<Placeholder: View>: View {
+    let image: NSImage?
+    let size: CGFloat
+    let radius: CGFloat
+    @ViewBuilder let placeholder: () -> Placeholder
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .id(ObjectIdentifier(image))
+                    .transition(.opacity)
+            } else {
+                placeholder()
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: image.map(ObjectIdentifier.init))
+        .accessibilityHidden(true)
+    }
+}
+
 private struct HorizonArtwork: View {
     var body: some View {
         ZStack {
@@ -182,8 +212,6 @@ private struct HorizonArtwork: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityHidden(true)
     }
 }
 

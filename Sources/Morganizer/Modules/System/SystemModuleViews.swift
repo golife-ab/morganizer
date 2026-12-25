@@ -28,7 +28,7 @@ struct SystemExpandedView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: showsStatus ? 8 : 16) {
+        VStack(alignment: .leading, spacing: showsStatus ? 6 : 12) {
             gaugeRow
                 .frame(maxHeight: .infinity)
             toggleRow
@@ -111,7 +111,7 @@ struct SystemExpandedView: View {
         .tint(MorganizerTheme.ColorToken.accent)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
-        .frame(height: 42)
+        .frame(height: 36)
         .background(.white.opacity(0.08), in: Capsule())
         .overlay {
             Capsule().strokeBorder(MorganizerTheme.specularBorder, lineWidth: 0.5)
@@ -200,7 +200,7 @@ private struct SystemRingGauge: View {
     let detail: String?
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 5) {
             ZStack {
                 Circle()
                     .strokeBorder(color.opacity(0.16), lineWidth: 7)
@@ -228,7 +228,7 @@ private struct SystemRingGauge: View {
                 .padding(.horizontal, 10)
             }
             .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: 96, maxHeight: 96)
+            .frame(maxWidth: 88, maxHeight: 88)
             // Reserve one line so all three rings stay aligned at constrained heights.
             Text(detail ?? " ")
                 .font(.system(size: 12, weight: .medium))

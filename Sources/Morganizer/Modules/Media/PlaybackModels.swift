@@ -18,13 +18,20 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public var album: String
     public var isPlaying: Bool
     public var client: PlaybackClient
+    public var artworkURL: URL?
+    public var artworkData: Data?
 
-    public init(title: String, artist: String, album: String, isPlaying: Bool, client: PlaybackClient) {
+    public init(
+        title: String, artist: String, album: String, isPlaying: Bool, client: PlaybackClient,
+        artworkURL: URL? = nil, artworkData: Data? = nil
+    ) {
         self.title = title
         self.artist = artist
         self.album = album
         self.isPlaying = isPlaying
         self.client = client
+        self.artworkURL = artworkURL
+        self.artworkData = artworkData
     }
 
     public static let idle = NowPlayingSnapshot(

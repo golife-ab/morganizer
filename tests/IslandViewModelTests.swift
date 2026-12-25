@@ -28,40 +28,84 @@ final class IslandViewModelTests: XCTestCase {
         model.hoverEntered()
         XCTAssertFalse(model.expanded)
 
-        let enter = expectation(description: "hover enter")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            XCTAssertTrue(model.expanded)
-            XCTAssertFalse(model.pinnedOpen)
-            enter.fulfill()
+        waitForMainQueue(after: 0.22)
+        XCTAssertTrue(model.expanded)
+        XCTAssertFalse(model.pinnedOpen)
+    }
+
+    func testBriefPassCancelsPendingExpansion() {
+        let model = IslandViewModel()
+        model.hoverEntered()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            model.hoverExited()
         }
-        wait(for: [enter], timeout: 1)
+        waitForMainQueue(after: 0.22)
+        XCTAssertFalse(model.expanded)
     }
 
     func testHoverExitGraceCollapsesWhenUnpinned() {
         let model = IslandViewModel()
         model.hoverEntered()
-        let enter = expectation(description: "expanded")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            enter.fulfill()
-        }
-        wait(for: [enter], timeout: 1)
+        waitForMainQueue(after: 0.22)
 
         model.hoverExited()
         XCTAssertTrue(model.expanded)
-        let exit = expectation(description: "collapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.56) {
-            XCTAssertFalse(model.expanded)
-            exit.fulfill()
+        waitForMainQueue(after: 0.22)
+        XCTAssertFalse(model.expanded)
+    }
+
+    func testReentryDuringGraceCancelsCollapse() {
+        let model = IslandViewModel()
+        model.hoverEntered()
+        waitForMainQueue(after: 0.22)
+        model.hoverExited()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            model.hoverEntered()
         }
-        wait(for: [exit], timeout: 1)
+        waitForMainQueue(after: 0.22)
+        XCTAssertTrue(model.expanded)
+    }
+
+    private func waitForMainQueue(after delay: TimeInterval) {
+        let checkpoint = expectation(description: "main queue checkpoint")
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            checkpoint.fulfill()
+        }
+        wait(for: [checkpoint], timeout: 1)
     }
 
     func testHoverExitKeepsPinnedOpen() {
         let model = IslandViewModel()
         model.compactTapped()
         model.hoverExited()
+        waitForMainQueue(after: 0.22)
         XCTAssertTrue(model.expanded)
         XCTAssertTrue(model.pinnedOpen)
+    }
+
+    func testOpeningSettingsCollapsesAndUnpinsBeforePresentation() {
+        let model = IslandViewModel()
+        model.compactTapped()
+        var presentations = 0
+        model.openSettings {
+            XCTAssertFalse(model.expanded)
+            XCTAssertFalse(model.pinnedOpen)
+            presentations += 1
+        }
+        XCTAssertEqual(presentations, 1)
+    }
+
+    func testOpeningSettingsCancelsPendingHoverExpansion() {
+        let model = IslandViewModel()
+        model.hoverEntered()
+        model.openSettings {}
+
+        let settled = expectation(description: "hover delay elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            XCTAssertFalse(model.expanded)
+            settled.fulfill()
+        }
+        wait(for: [settled], timeout: 1)
     }
 
     func testPointerDownOutsideCollapses() {

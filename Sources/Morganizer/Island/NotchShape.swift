@@ -67,24 +67,13 @@ struct NotchChrome<Content: View>: View {
         let shape = NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
         // The panel drives the silhouette. Neither the outgoing nor incoming content
         // can change its size while the spring is running.
+        let border = expanded ? MorganizerTheme.hubBorder : MorganizerTheme.specularBorder
         backdrop(in: shape)
-            // Native glass adapts to bright backdrops. Keep text contrast stable
-            // and animate the tint, not the backdrop filter itself.
-            .overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black.opacity(expanded ? 0.64 : 1), location: 0.22),
-                        .init(color: .black.opacity(expanded ? 0.55 : 1), location: 1)
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
             .overlay(alignment: .top) { content }
             .overlay {
-                shape.stroke(MorganizerTheme.specularBorder, lineWidth: 2 / displayScale)
+                shape.stroke(border, lineWidth: 2 / displayScale)
                     .mask(Rectangle().padding(.top, 1 / displayScale))
-                    .opacity(expanded ? 1 : 0)
+                    .opacity(seamlessIdle ? 0 : 1)
                     .allowsHitTesting(false)
             }
             .clipShape(shape)
@@ -92,6 +81,26 @@ struct NotchChrome<Content: View>: View {
 
     @ViewBuilder
     private func backdrop(in shape: NotchShape) -> some View {
+        if expanded || seamlessIdle {
+            MorganizerTheme.ColorToken.hubBackground.transition(.identity)
+        } else {
+            compactGlass(in: shape)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.44), location: 0),
+                            .init(color: .black.opacity(0.32), location: 0.22),
+                            .init(color: .black.opacity(0.26), location: 1)
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
+                .transition(.identity)
+        }
+    }
+
+    @ViewBuilder
+    private func compactGlass(in shape: NotchShape) -> some View {
         if #available(macOS 26.0, *) {
             Color.clear.glassEffect(.regular.tint(MorganizerTheme.ColorToken.glassTint), in: shape)
         } else {
