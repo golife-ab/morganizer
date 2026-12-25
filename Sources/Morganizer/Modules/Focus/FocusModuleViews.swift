@@ -18,8 +18,11 @@ struct FocusExpandedView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
             timerCard
-            presetRow
-            controlsRow
+            HStack(spacing: MorganizerTheme.Spacing.md) {
+                presetRow
+                controlsRow
+            }
+            .frame(height: MorganizerTheme.Size.iconButton)
             calendarRow
             Spacer(minLength: 0)
         }
@@ -71,7 +74,7 @@ struct FocusExpandedView: View {
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous),
                                 tint: module.selectedPreset == preset
                                     ? MorganizerTheme.ColorToken.accent.opacity(0.28)
-                                    : MorganizerTheme.ColorToken.glassTint,
+                                    : MorganizerTheme.ColorToken.islandInnerSurface,
                                 interactive: true
                             )
                     }
@@ -97,8 +100,6 @@ struct FocusExpandedView: View {
                     module.startTimer()
                 }
             }
-
-            Spacer(minLength: 0)
         }
     }
 

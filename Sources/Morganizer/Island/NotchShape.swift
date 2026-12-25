@@ -18,17 +18,12 @@ struct NotchShape: Shape {
         let bottomRadius = min(max(0, bottomCornerRadius), rect.width / 4, rect.height / 2)
 
         var path = Path()
-        if topRadius < 0.5 {
-            path.move(to: CGPoint(x: 0, y: 0))
-            path.addLine(to: CGPoint(x: 0, y: rect.maxY - bottomRadius))
-        } else {
-            path.move(to: CGPoint(x: 0, y: 0))
-            path.addQuadCurve(
-                to: CGPoint(x: topRadius, y: topRadius),
-                control: CGPoint(x: topRadius, y: 0)
-            )
-            path.addLine(to: CGPoint(x: topRadius, y: rect.maxY - bottomRadius))
-        }
+        path.move(to: .zero)
+        path.addQuadCurve(
+            to: CGPoint(x: topRadius, y: topRadius),
+            control: CGPoint(x: topRadius, y: 0)
+        )
+        path.addLine(to: CGPoint(x: topRadius, y: rect.maxY - bottomRadius))
         path.addQuadCurve(
             to: CGPoint(x: topRadius + bottomRadius, y: rect.maxY),
             control: CGPoint(x: topRadius, y: rect.maxY)
@@ -38,15 +33,11 @@ struct NotchShape: Shape {
             to: CGPoint(x: rect.maxX - topRadius, y: rect.maxY - bottomRadius),
             control: CGPoint(x: rect.maxX - topRadius, y: rect.maxY)
         )
-        if topRadius < 0.5 {
-            path.addLine(to: CGPoint(x: rect.maxX, y: 0))
-        } else {
-            path.addLine(to: CGPoint(x: rect.maxX - topRadius, y: topRadius))
-            path.addQuadCurve(
-                to: CGPoint(x: rect.maxX, y: 0),
-                control: CGPoint(x: rect.maxX - topRadius, y: 0)
-            )
-        }
+        path.addLine(to: CGPoint(x: rect.maxX - topRadius, y: topRadius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: 0),
+            control: CGPoint(x: rect.maxX - topRadius, y: 0)
+        )
         path.closeSubpath()
         return path
     }
@@ -57,6 +48,7 @@ struct NotchChrome<Content: View>: View {
     let liveActivity: Bool
     let seamlessIdle: Bool
     @ViewBuilder let content: Content
+    @Environment(\.displayScale) private var displayScale
 
     private var topCornerRadius: CGFloat {
         if seamlessIdle { return 0 }
@@ -72,26 +64,28 @@ struct NotchChrome<Content: View>: View {
     }
 
     var body: some View {
-        content
-            .padding(.horizontal, seamlessIdle ? 0 : topCornerRadius)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background {
-                NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
-                    .fill(Color.black)
-            }
+        let shape = NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
+        // The panel drives the silhouette. Neither the outgoing nor incoming content
+        // can change its size while the spring is running.
+        backdrop(in: shape)
+            // Native glass adapts to bright backdrops. Keep text contrast stable
+            // and animate the tint, not the backdrop filter itself.
+            .overlay(Color.black.opacity(expanded ? 0.55 : 1))
+            .overlay(alignment: .top) { content }
             .overlay {
-                if !seamlessIdle {
-                    NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
-                        .stroke(
-                            expanded ? Color.white.opacity(0.10) : Color.white.opacity(0.04),
-                            lineWidth: expanded ? 1 : 0.5
-                        )
-                }
+                shape.stroke(MorganizerTheme.specularBorder, lineWidth: 2 / displayScale)
+                    .opacity(expanded ? 1 : 0)
+                    .allowsHitTesting(false)
             }
-            .shadow(
-                color: expanded ? Color.black.opacity(0.42) : .clear,
-                radius: expanded ? MorganizerTheme.Size.panelShadowRadius : 0,
-                y: expanded ? 10 : 0
-            )
+            .clipShape(shape)
+    }
+
+    @ViewBuilder
+    private func backdrop(in shape: NotchShape) -> some View {
+        if #available(macOS 26.0, *) {
+            Color.clear.glassEffect(.regular.tint(MorganizerTheme.ColorToken.glassTint), in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial)
+        }
     }
 }

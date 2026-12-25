@@ -31,7 +31,11 @@ public final class IslandController {
     public func show() {
         viewModel.resetForLaunch()
         viewModel.onWillExpand = { [weak self] in
-            self?.applyPanelFrame(expanded: true, animated: false)
+            guard let self else { return }
+            self.cancelPendingResize()
+            self.applyPanelFrame(expanded: true)
+            // Center the compact island in the enlarged window before animating it.
+            self.panel?.contentView?.layoutSubtreeIfNeeded()
         }
         if panel == nil {
             panel = IslandPanel(contentRect: .zero)
@@ -40,10 +44,15 @@ public final class IslandController {
                 registry: registry,
                 onOpenSettings: onOpenSettings
             )
-            panel?.contentView = NSHostingView(rootView: root)
+            let host = NSHostingView(rootView: root)
+            host.sizingOptions = []
+            host.wantsLayer = true
+            host.layer?.backgroundColor = NSColor.clear.cgColor
+            host.layer?.isOpaque = false
+            panel?.contentView = host
         }
         bindModuleActivity()
-        applyPanelFrame(expanded: false, animated: false)
+        applyPanelFrame(expanded: false)
         panel?.orderFrontRegardless()
         installMonitors()
 
@@ -52,7 +61,8 @@ public final class IslandController {
             .dropFirst()
             .receive(on: RunLoop.main)
             .sink { [weak self] expanded in
-                self?.handleExpansionChange(expanded)
+                guard !expanded, let self, !self.viewModel.expanded else { return }
+                self.scheduleCollapseResize()
             }
             .store(in: &cancellables)
 
@@ -60,16 +70,13 @@ public final class IslandController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.applyPanelFrame(expanded: self.viewModel.expanded, animated: false)
+                self.applyPanelFrame(expanded: self.viewModel.expanded)
             }
             .store(in: &cancellables)
     }
 
     public func stop() {
-        collapseResizeWorkItem?.cancel()
-        collapseResizeWorkItem = nil
-        compactResizeWorkItem?.cancel()
-        compactResizeWorkItem = nil
+        cancelPendingResize()
         viewModel.onWillExpand = nil
         viewModel.stop()
         if let globalMouseMonitor {
@@ -128,15 +135,15 @@ public final class IslandController {
         let changed = viewModel.compactLiveActivity != active
             || viewModel.compactLiveModuleID != live?.id
         viewModel.setCompactLiveActivity(active, moduleID: live?.id)
-        guard changed, !viewModel.expanded else { return }
+        guard changed, !viewModel.expanded, collapseResizeWorkItem == nil else { return }
 
         compactResizeWorkItem?.cancel()
         compactResizeWorkItem = nil
         if active {
-            applyPanelFrame(expanded: false, animated: false)
+            applyPanelFrame(expanded: false)
         } else {
             let work = DispatchWorkItem { [weak self] in
-                self?.applyPanelFrame(expanded: false, animated: false)
+                self?.applyPanelFrame(expanded: false)
             }
             compactResizeWorkItem = work
             DispatchQueue.main.asyncAfter(
@@ -146,20 +153,21 @@ public final class IslandController {
         }
     }
 
-    private func handleExpansionChange(_ expanded: Bool) {
+    private func cancelPendingResize() {
         collapseResizeWorkItem?.cancel()
         collapseResizeWorkItem = nil
         compactResizeWorkItem?.cancel()
         compactResizeWorkItem = nil
-        if expanded {
-            applyPanelFrame(expanded: true, animated: false)
-        } else {
-            let work = DispatchWorkItem { [weak self] in
-                self?.applyPanelFrame(expanded: false, animated: false)
-            }
-            collapseResizeWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + MorganizerTheme.panelCollapseDelay, execute: work)
+    }
+
+    private func scheduleCollapseResize() {
+        cancelPendingResize()
+        let work = DispatchWorkItem { [weak self] in
+            self?.collapseResizeWorkItem = nil
+            self?.applyPanelFrame(expanded: false)
         }
+        collapseResizeWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + MorganizerTheme.panelCollapseDelay, execute: work)
     }
 
     private func screenGeometry() -> NotchLayout.ScreenGeometry {
@@ -180,19 +188,11 @@ public final class IslandController {
         )
     }
 
-    private func applyPanelFrame(expanded: Bool, animated: Bool) {
+    private func applyPanelFrame(expanded: Bool) {
         guard let panel else { return }
         let size = panelSize(expanded: expanded)
         let target = NotchLayout.frame(for: size, expanded: expanded, screen: screenGeometry())
-        if animated {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.36
-                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                panel.animator().setFrame(target, display: true)
-            }
-        } else {
-            panel.setFrame(target, display: true)
-        }
+        panel.setFrame(target, display: true)
     }
 
     private func installMonitors() {
