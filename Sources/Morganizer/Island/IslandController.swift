@@ -12,8 +12,12 @@ public final class IslandController {
     private var moduleSubscriptions = Set<AnyCancellable>()
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
+    private var globalPointerMonitor: Any?
+    private var localPointerMonitor: Any?
     private var collapseResizeWorkItem: DispatchWorkItem?
     private var compactResizeWorkItem: DispatchWorkItem?
+    private var hostedScreenFrame: CGRect?
+    private var fileDragSessionActive = false
 
     public init(
         registry: ModuleRegistry,
@@ -129,6 +133,15 @@ public final class IslandController {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
         }
+        if let globalPointerMonitor {
+            NSEvent.removeMonitor(globalPointerMonitor)
+            self.globalPointerMonitor = nil
+        }
+        if let localPointerMonitor {
+            NSEvent.removeMonitor(localPointerMonitor)
+            self.localPointerMonitor = nil
+        }
+        fileDragSessionActive = false
         cancellables.removeAll()
         moduleSubscriptions.removeAll()
     }
@@ -213,7 +226,23 @@ public final class IslandController {
     }
 
     private func islandScreen() -> NSScreen? {
-        NotchLayout.islandScreen() ?? panel?.screen ?? NSScreen.main
+        let nsScreens = NSScreen.screens
+        let screens = IslandDisplay.screens(from: nsScreens)
+        let current = hostedScreenFrame.flatMap { frame in
+            screens.firstIndex { $0.frame == frame }
+        }
+        let query = IslandDisplay.HostQuery(
+            pointer: NSEvent.mouseLocation,
+            currentHostIndex: current,
+            expanded: viewModel.expanded || collapseResizeWorkItem != nil,
+            fileDragInProgress: fileDragSessionActive || viewModel.fileDragActive
+        )
+        if let index = IslandDisplay.hostScreenIndex(in: screens, query: query),
+           nsScreens.indices.contains(index) {
+            hostedScreenFrame = nsScreens[index].frame
+            return nsScreens[index]
+        }
+        return panel?.screen ?? NSScreen.main ?? nsScreens.first
     }
 
     private func screenGeometry() -> NotchLayout.ScreenGeometry {
@@ -234,29 +263,21 @@ public final class IslandController {
         return accepted
     }
 
-    private func chromeStyle() -> IslandChromeStyle {
-        NotchLayout.chromeStyle(setting: settings.islandStyle, screen: screenGeometry())
-    }
-
-    private func panelSize(expanded: Bool) -> NSSize {
-        let geometry = screenGeometry()
-        let chrome = chromeStyle()
-        if expanded {
-            return NotchLayout.expandedPanelSize(for: geometry, chrome: chrome)
-        }
-        return NotchLayout.compactPanelSize(
-            for: geometry,
-            liveActivity: viewModel.compactLiveActivity,
-            chrome: chrome
-        )
-    }
-
     private func applyPanelFrame(expanded: Bool) {
         guard let panel else { return }
         let geometry = screenGeometry()
         viewModel.screenGeometry = geometry
-        let chrome = chromeStyle()
-        let size = panelSize(expanded: expanded)
+        let chrome = NotchLayout.chromeStyle(setting: settings.islandStyle, screen: geometry)
+        let size: NSSize
+        if expanded {
+            size = NotchLayout.expandedPanelSize(for: geometry, chrome: chrome)
+        } else {
+            size = NotchLayout.compactPanelSize(
+                for: geometry,
+                liveActivity: viewModel.compactLiveActivity,
+                chrome: chrome
+            )
+        }
         let target = NotchLayout.frame(for: size, expanded: expanded, screen: geometry, chrome: chrome)
         panel.setFrame(target, display: true)
     }
@@ -274,6 +295,76 @@ public final class IslandController {
             }
             return event
         }
+
+        let pointerEvents: NSEvent.EventTypeMask = [
+            .mouseMoved,
+            .leftMouseDragged,
+            .leftMouseUp,
+            .leftMouseDown
+        ]
+        globalPointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: pointerEvents) { [weak self] event in
+            self?.handlePointerEvent(event)
+        }
+        localPointerMonitor = NSEvent.addLocalMonitorForEvents(matching: pointerEvents) { [weak self] event in
+            self?.handlePointerEvent(event)
+            return event
+        }
+    }
+
+    private func handlePointerEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDragged:
+            if dragPasteboardHasFiles() {
+                fileDragSessionActive = true
+            }
+        case .leftMouseUp:
+            fileDragSessionActive = false
+        default:
+            break
+        }
+
+        refreshHostedDisplay()
+        if event.type == .leftMouseDown {
+            // A click can activate a display and restore its menu bar, which
+            // changes collapsed Notch height on a non-notch host.
+            applyPanelFrame(expanded: viewModel.expanded)
+        }
+        syncFileDragWithPointer()
+    }
+
+    private func refreshHostedDisplay() {
+        let previous = hostedScreenFrame
+        _ = islandScreen()
+        if hostedScreenFrame != previous {
+            applyPanelFrame(expanded: viewModel.expanded)
+        }
+    }
+
+    /// Relocate the island under a file drag at the top center, then expand to the Shelf.
+    private func syncFileDragWithPointer() {
+        guard fileDragSessionActive, let panel else { return }
+        let point = NSEvent.mouseLocation
+        let screenFrame = islandScreen()?.frame ?? .zero
+        let overIsland = panel.frame.contains(point)
+        let overTopCenter = IslandDisplay.isTopCenter(point, of: screenFrame)
+        if overIsland || overTopCenter {
+            if viewModel.fileDragActive {
+                viewModel.fileDragUpdated()
+            } else {
+                viewModel.fileDragEntered()
+            }
+            return
+        }
+        if viewModel.fileDragActive {
+            viewModel.fileDragExited()
+        }
+    }
+
+    private func dragPasteboardHasFiles() -> Bool {
+        NSPasteboard(name: .drag).canReadObject(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        )
     }
 
     private func handleGlobalMouseDown(_ event: NSEvent) {

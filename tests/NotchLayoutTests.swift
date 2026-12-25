@@ -231,19 +231,6 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertEqual(panel.maxY, frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
     }
 
-    func testPreferredIslandScreenIgnoresKeyboardFocusAndPrefersNotch() {
-        let screens = [
-            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: true),
-            NotchLayout.ScreenAnchor(hasNotch: true, isPrimary: false)
-        ]
-        XCTAssertEqual(NotchLayout.preferredIslandScreenIndex(in: screens), 1)
-        let plain = [
-            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: false),
-            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: true)
-        ]
-        XCTAssertEqual(NotchLayout.preferredIslandScreenIndex(in: plain), 1)
-    }
-
     func testMetricsUsesMainScreenFrameWhenAvailable() throws {
         guard let screen = NSScreen.main else {
             throw XCTSkip("No main screen in test host")

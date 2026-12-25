@@ -88,17 +88,6 @@ public enum NotchLayout {
         }
     }
 
-    /// Lightweight screen identity used to keep the island on a stable display.
-    public struct ScreenAnchor: Equatable {
-        public var hasNotch: Bool
-        public var isPrimary: Bool
-
-        public init(hasNotch: Bool, isPrimary: Bool) {
-            self.hasNotch = hasNotch
-            self.isPrimary = isPrimary
-        }
-    }
-
     public static func chromeStyle(
         setting: IslandStyle,
         screen: ScreenGeometry
@@ -223,33 +212,5 @@ public enum NotchLayout {
             screen: ScreenGeometry(screen: screen),
             chrome: chrome
         )
-    }
-
-    /// Prefer the notched built-in display, otherwise the primary display.
-    /// Keyboard focus (`NSScreen.main`) must not move the island.
-    public static func preferredIslandScreenIndex(in screens: [ScreenAnchor]) -> Int? {
-        if let index = screens.firstIndex(where: \.hasNotch) {
-            return index
-        }
-        if let index = screens.firstIndex(where: \.isPrimary) {
-            return index
-        }
-        return screens.isEmpty ? nil : 0
-    }
-
-    public static func islandScreen(
-        screens: [NSScreen] = NSScreen.screens,
-        primary: NSScreen? = NSScreen.screens.first
-    ) -> NSScreen? {
-        let anchors = screens.map { screen in
-            ScreenAnchor(
-                hasNotch: screen.safeAreaInsets.top > 0,
-                isPrimary: screen === primary
-            )
-        }
-        guard let index = preferredIslandScreenIndex(in: anchors) else {
-            return primary ?? screens.first
-        }
-        return screens[index]
     }
 }
