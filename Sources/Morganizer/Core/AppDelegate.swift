@@ -21,6 +21,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(NotesModule())
         registry.register(ClipboardModule())
         registry.register(FocusModule())
+        registry.register(HUDModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
     }

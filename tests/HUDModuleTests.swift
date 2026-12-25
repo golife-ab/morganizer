@@ -1,0 +1,181 @@
+import CoreAudio
+import SwiftUI
+import XCTest
+@testable import MorganizerLib
+
+private final class MockVolumeController: VolumeControlling, @unchecked Sendable {
+    var snapshotValue = HUDVolumeSnapshot(scalar: 0.5, isMuted: false, canControl: true)
+    private(set) var setVolumeCalls: [Float] = []
+    private(set) var setMutedCalls: [Bool] = []
+
+    func snapshot() -> HUDVolumeSnapshot {
+        snapshotValue
+    }
+
+    func setVolumeScalar(_ scalar: Float) {
+        setVolumeCalls.append(scalar)
+        snapshotValue = HUDVolumeSnapshot(
+            scalar: scalar,
+            isMuted: snapshotValue.isMuted,
+            canControl: snapshotValue.canControl
+        )
+    }
+
+    func setMuted(_ muted: Bool) {
+        setMutedCalls.append(muted)
+        snapshotValue = HUDVolumeSnapshot(
+            scalar: snapshotValue.scalar,
+            isMuted: muted,
+            canControl: snapshotValue.canControl
+        )
+    }
+}
+
+private final class DelayedVolumeController: VolumeControlling, @unchecked Sendable {
+    var snapshotValue = HUDVolumeSnapshot(scalar: 0.99, isMuted: false, canControl: true)
+
+    func snapshot() -> HUDVolumeSnapshot {
+        Thread.sleep(forTimeInterval: 0.15)
+        return snapshotValue
+    }
+
+    func setVolumeScalar(_ scalar: Float) {}
+    func setMuted(_ muted: Bool) {}
+}
+
+private final class MockBrightnessController: BrightnessControlling, @unchecked Sendable {
+    var snapshotValue = HUDBrightnessSnapshot(scalar: 0.75, canControl: true)
+    private(set) var setBrightnessCalls: [Float] = []
+
+    func snapshot() -> HUDBrightnessSnapshot {
+        snapshotValue
+    }
+
+    func setBrightnessScalar(_ scalar: Float) {
+        setBrightnessCalls.append(scalar)
+        snapshotValue = HUDBrightnessSnapshot(scalar: scalar, canControl: true)
+    }
+}
+
+final class HUDModuleTests: XCTestCase {
+    func testStartStopLifecycle() {
+        let module = HUDModule(pollInterval: 10_000)
+        module.start()
+        module.start()
+        module.stop()
+        module.stop()
+        XCTAssertTrue(module.isEnabled)
+    }
+
+    func testRefreshUpdatesPublishedState() {
+        let volume = MockVolumeController()
+        volume.snapshotValue = HUDVolumeSnapshot(scalar: 0.42, isMuted: true, canControl: true)
+        let brightness = MockBrightnessController()
+        brightness.snapshotValue = HUDBrightnessSnapshot(scalar: 0.88, canControl: true)
+        let module = HUDModule(
+            volumeController: volume,
+            brightnessController: brightness,
+            pollInterval: 10_000
+        )
+        let done = expectation(description: "refresh published")
+        module.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            XCTAssertEqual(module.volume.scalar, 0.42, accuracy: 0.001)
+            XCTAssertTrue(module.volume.isMuted)
+            XCTAssertEqual(module.brightness.scalar, 0.88, accuracy: 0.001)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+    }
+
+    func testVolumeAndMuteMutationsUseController() {
+        let volume = MockVolumeController()
+        let brightness = MockBrightnessController()
+        let module = HUDModule(
+            volumeController: volume,
+            brightnessController: brightness,
+            pollInterval: 10_000
+        )
+        let done = expectation(description: "mutations")
+        module.setVolumeScalar(0.25)
+        module.setMuted(true)
+        module.setBrightnessScalar(0.6)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            XCTAssertEqual(volume.setVolumeCalls, [0.25])
+            XCTAssertEqual(volume.setMutedCalls, [true])
+            XCTAssertEqual(brightness.setBrightnessCalls, [0.6])
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+    }
+
+    func testConformsToModuleContract() {
+        let module = HUDModule()
+        XCTAssertEqual(module.id, "hud")
+        XCTAssertEqual(module.title, "HUD")
+        _ = module.compactContent()
+        _ = module.expandedContent()
+    }
+
+    func testHUDVolumeSnapshotDisplayPercent() {
+        let snap = HUDVolumeSnapshot(scalar: 0.456, isMuted: false, canControl: true)
+        XCTAssertEqual(snap.displayPercent, 46)
+        XCTAssertEqual(snap.effectivePercent, 46)
+        let muted = HUDVolumeSnapshot(scalar: 0.9, isMuted: true, canControl: true)
+        XCTAssertEqual(muted.effectivePercent, 0)
+    }
+
+    func testCompactOneLineSummaryFormat() {
+        let volume = HUDVolumeSnapshot(scalar: 0.71, isMuted: false, canControl: true)
+        let brightness = HUDBrightnessSnapshot(scalar: 0.4, canControl: true)
+        XCTAssertEqual(HUDCompactFormatting.oneLineSummary(volume: volume, brightness: brightness), "71% · 40%")
+    }
+
+    func testRefreshDoesNotPublishAfterStop() {
+        let volume = DelayedVolumeController()
+        let brightness = MockBrightnessController()
+        brightness.snapshotValue = HUDBrightnessSnapshot(scalar: 0.11, canControl: true)
+        let module = HUDModule(
+            volumeController: volume,
+            brightnessController: brightness,
+            pollInterval: 10_000
+        )
+        XCTAssertEqual(module.volume, .unavailable)
+        module.start()
+        module.refresh()
+        module.stop()
+        let done = expectation(description: "delay elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            XCTAssertEqual(module.volume, .unavailable)
+            XCTAssertEqual(module.brightness, .unavailable)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+    }
+}
+
+final class SystemVolumeControllerTests: XCTestCase {
+    func testSnapshotDoesNotCrash() {
+        _ = SystemVolumeController().snapshot()
+    }
+
+    func testDefaultDeviceResolvesVolumeOrMuteChannels() throws {
+        let catalog = AudioOutputCatalog()
+        guard let deviceID = catalog.defaultOutputDeviceID() else {
+            throw XCTSkip("No default output device on this host")
+        }
+        let controller = SystemVolumeController()
+        let volumeChannels = controller.resolvedOutputVolumeChannels(deviceID: deviceID)
+        let muteChannels = controller.resolvedOutputMuteChannels(deviceID: deviceID)
+        XCTAssertFalse(volumeChannels.isEmpty || muteChannels.isEmpty, "Expected volume or mute channels")
+        for channel in volumeChannels {
+            XCTAssertTrue(channel == kAudioObjectPropertyElementMain || channel == 1 || channel == 2)
+        }
+    }
+}
+
+final class DisplayBrightnessControllerTests: XCTestCase {
+    func testSnapshotDoesNotCrash() {
+        _ = DisplayBrightnessController().snapshot()
+    }
+}
