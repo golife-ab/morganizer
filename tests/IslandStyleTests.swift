@@ -119,7 +119,8 @@ final class IslandStyleTests: XCTestCase {
         let visual = NotchLayout.compactVisualSize(for: screen, liveActivity: false, chrome: .notch)
         let frame = NotchLayout.frame(for: visual, expanded: false, screen: screen, chrome: .notch)
         XCTAssertEqual(visual.width, NotchLayout.notchWidthFallback)
-        XCTAssertEqual(visual.height, NotchLayout.nonNotchCompactHeight)
+        XCTAssertEqual(visual.height, screen.menuBarHeight)
+        XCTAssertEqual(visual.height, NotchLayout.fallbackMenuBarHeight)
         XCTAssertEqual(frame.maxY, screen.frame.maxY, accuracy: 0.5)
     }
 

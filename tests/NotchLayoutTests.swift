@@ -60,8 +60,9 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertFalse(geometry.hasPhysicalNotch)
         let compact = NotchLayout.compactPanelSize(for: geometry, chrome: .notch)
         XCTAssertEqual(compact.width, NotchLayout.notchWidthFallback)
-        XCTAssertEqual(compact.height, NotchLayout.nonNotchCompactHeight)
-        XCTAssertEqual(compact.height, 32)
+        XCTAssertEqual(compact.height, geometry.menuBarHeight)
+        XCTAssertEqual(compact.height, NotchLayout.fallbackMenuBarHeight)
+        XCTAssertLessThanOrEqual(compact.height, geometry.menuBarHeight)
     }
 
     func testNotchedIdleVisualMatchesHardwareNotch() {
@@ -135,6 +136,112 @@ final class NotchLayoutTests: XCTestCase {
         let geometry = notchedGeometry(height: 32)
         XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry), 32)
         XCTAssertLessThan(geometry.notchHeight, 34)
+    }
+
+    func testNotchedCollapsedIdleHeightNeverExceedsSafeArea() {
+        let geometry = notchedGeometry(height: 37)
+        let idle = NotchLayout.collapsedIdleHeight(for: geometry, chrome: .notch)
+        let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .notch)
+        XCTAssertEqual(idle, 37)
+        XCTAssertEqual(visual.height, geometry.notchHeight)
+        XCTAssertLessThanOrEqual(visual.height, geometry.safeAreaTop)
+        XCTAssertLessThanOrEqual(idle, geometry.safeAreaTop)
+    }
+
+    func testNonNotchedIdleNotchMatchesMenuBarHeight() {
+        let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let visible = CGRect(x: 0, y: 0, width: 1920, height: 1055)
+        let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: visible)
+        XCTAssertEqual(geometry.menuBarHeight, 25)
+        XCTAssertEqual(NotchLayout.collapsedIdleHeight(for: geometry, chrome: .notch), 25)
+        let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .notch)
+        XCTAssertEqual(visual.height, 25)
+        XCTAssertLessThanOrEqual(visual.height, geometry.menuBarHeight)
+        let panel = NotchLayout.frame(
+            for: NotchLayout.compactPanelSize(for: geometry, chrome: .notch),
+            expanded: false,
+            screen: geometry,
+            chrome: .notch
+        )
+        XCTAssertEqual(panel.maxY, frame.maxY, accuracy: 0.5)
+        XCTAssertEqual(panel.minY, frame.maxY - 25, accuracy: 0.5)
+    }
+
+    func testInactiveMenuBarHidesCollapsedNotchChrome() {
+        let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: frame)
+        XCTAssertEqual(geometry.menuBarHeight, 0)
+        XCTAssertEqual(NotchLayout.collapsedIdleHeight(for: geometry, chrome: .notch), 0)
+        let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .notch)
+        XCTAssertEqual(visual.height, 0)
+        let panel = NotchLayout.frame(
+            for: NotchLayout.compactPanelSize(for: geometry, chrome: .notch),
+            expanded: false,
+            screen: geometry,
+            chrome: .notch
+        )
+        XCTAssertEqual(panel.maxY, frame.maxY, accuracy: 0.5)
+        XCTAssertEqual(panel.height, 0, accuracy: 0.5)
+    }
+
+    func testInactiveNotchedDisplayKeepsHardwareNotchHeightAndTopAnchor() {
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let geometry = NotchLayout.ScreenGeometry(
+            frame: frame,
+            safeAreaTop: 37,
+            auxiliaryTopLeftWidth: 200,
+            auxiliaryTopRightWidth: 200,
+            visibleFrame: frame
+        )
+        XCTAssertEqual(geometry.menuBarHeight, 0)
+        XCTAssertEqual(NotchLayout.collapsedIdleHeight(for: geometry, chrome: .notch), 37)
+        let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .notch)
+        XCTAssertEqual(visual.height, 37)
+        XCTAssertLessThanOrEqual(visual.height, geometry.safeAreaTop)
+        let panel = NotchLayout.frame(
+            for: visual,
+            expanded: false,
+            screen: geometry,
+            chrome: .notch
+        )
+        XCTAssertEqual(panel.maxY, frame.maxY, accuracy: 0.5)
+    }
+
+    func testLiveActivityOnPlainDisplayKeepsCompactBodyHeight() {
+        let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let visible = CGRect(x: 0, y: 0, width: 1920, height: 1056)
+        let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: visible)
+        let live = NotchLayout.compactVisualSize(for: geometry, liveActivity: true, chrome: .notch)
+        XCTAssertEqual(live.height, NotchLayout.nonNotchCompactHeight)
+        XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry, chrome: .notch), 32)
+    }
+
+    func testDynamicIslandIdleIgnoresMenuBarMatch() {
+        let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let visible = CGRect(x: 0, y: 0, width: 1920, height: 1056)
+        let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: visible)
+        let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .dynamicIsland)
+        XCTAssertEqual(visual.height, NotchLayout.dynamicIslandHeight)
+        let panel = NotchLayout.frame(
+            for: NotchLayout.compactPanelSize(for: geometry, chrome: .dynamicIsland),
+            expanded: false,
+            screen: geometry,
+            chrome: .dynamicIsland
+        )
+        XCTAssertEqual(panel.maxY, frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
+    }
+
+    func testPreferredIslandScreenIgnoresKeyboardFocusAndPrefersNotch() {
+        let screens = [
+            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: true),
+            NotchLayout.ScreenAnchor(hasNotch: true, isPrimary: false)
+        ]
+        XCTAssertEqual(NotchLayout.preferredIslandScreenIndex(in: screens), 1)
+        let plain = [
+            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: false),
+            NotchLayout.ScreenAnchor(hasNotch: false, isPrimary: true)
+        ]
+        XCTAssertEqual(NotchLayout.preferredIslandScreenIndex(in: plain), 1)
     }
 
     func testMetricsUsesMainScreenFrameWhenAvailable() throws {

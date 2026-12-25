@@ -48,11 +48,23 @@ public final class IslandController {
                 settings: settings,
                 onOpenSettings: onOpenSettings
             )
-            let host = NSHostingView(rootView: root)
+            let host = IslandHostingView(rootView: root)
             host.sizingOptions = []
             host.wantsLayer = true
             host.layer?.backgroundColor = NSColor.clear.cgColor
             host.layer?.isOpaque = false
+            host.onFileDragEntered = { [weak self] in
+                self?.viewModel.fileDragEntered()
+            }
+            host.onFileDragUpdated = { [weak self] in
+                self?.viewModel.fileDragUpdated()
+            }
+            host.onFileDragExited = { [weak self] in
+                self?.viewModel.fileDragExited()
+            }
+            host.onFileDragDropped = { [weak self] urls in
+                self?.acceptDroppedFiles(urls) ?? false
+            }
             panel?.contentView = host
         }
         bindModuleActivity()
@@ -71,6 +83,22 @@ public final class IslandController {
             .store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.applyPanelFrame(expanded: self.viewModel.expanded)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.applyPanelFrame(expanded: self.viewModel.expanded)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -184,11 +212,26 @@ public final class IslandController {
         DispatchQueue.main.asyncAfter(deadline: .now() + MorganizerTheme.panelCollapseDelay, execute: work)
     }
 
+    private func islandScreen() -> NSScreen? {
+        NotchLayout.islandScreen() ?? panel?.screen ?? NSScreen.main
+    }
+
     private func screenGeometry() -> NotchLayout.ScreenGeometry {
-        guard let screen = NSScreen.main ?? panel?.screen else {
+        guard let screen = islandScreen() else {
             return NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
         }
         return NotchLayout.ScreenGeometry(screen: screen)
+    }
+
+    private func acceptDroppedFiles(_ urls: [URL]) -> Bool {
+        let fileURLs = urls.filter(\.isFileURL)
+        guard !fileURLs.isEmpty else { return false }
+        let providers = fileURLs.map { NSItemProvider(object: $0 as NSURL) }
+        let accepted = registry.enabledModules().contains { $0.acceptCompactDrop(providers: providers) }
+        if accepted {
+            viewModel.fileDragDropped()
+        }
+        return accepted
     }
 
     private func chromeStyle() -> IslandChromeStyle {
@@ -211,6 +254,7 @@ public final class IslandController {
     private func applyPanelFrame(expanded: Bool) {
         guard let panel else { return }
         let geometry = screenGeometry()
+        viewModel.screenGeometry = geometry
         let chrome = chromeStyle()
         let size = panelSize(expanded: expanded)
         let target = NotchLayout.frame(for: size, expanded: expanded, screen: geometry, chrome: chrome)
@@ -252,16 +296,9 @@ private struct IslandHostView: View {
         IslandRootView(
             viewModel: viewModel,
             registry: registry,
-            screenGeometry: currentScreenGeometry,
+            screenGeometry: viewModel.screenGeometry,
             islandStyle: settings.islandStyle,
             onOpenSettings: onOpenSettings
         )
-    }
-
-    private var currentScreenGeometry: NotchLayout.ScreenGeometry {
-        if let screen = NSScreen.main {
-            return NotchLayout.ScreenGeometry(screen: screen)
-        }
-        return NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
     }
 }
