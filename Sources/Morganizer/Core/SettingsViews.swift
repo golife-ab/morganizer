@@ -80,6 +80,12 @@ private struct GeneralSettingsTab: View {
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                 }
             }
+            Section("Accessibility") {
+                AccessibilitySettingsStatusView(showsSetupButton: false)
+                Button("Set up Accessibility") {
+                    AccessibilitySetupCoordinator.shared.openFromUserAction()
+                }
+            }
         }
         .formStyle(.grouped)
     }

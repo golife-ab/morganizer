@@ -191,8 +191,8 @@ struct SystemExpandedView: View {
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("Allow Accessibility") {
-                module.requestAccessibilityAccess()
+            Button("Set Up Accessibility") {
+                AccessibilitySetupCoordinator.shared.openFromUserAction()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
@@ -207,9 +207,10 @@ struct SystemSettingsView: View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("System")
                 .font(.headline)
-            Text("Live CPU, memory, and disk gauges. Prevent Sleep keeps the display awake. Keyboard Cleaning ignores keys for a short countdown and always offers click or hold to unlock.")
+            Text("Live CPU, memory, and disk gauges. Prevent Sleep keeps the display awake. Keyboard Cleaning ignores keys for a short countdown and always offers click or hold to unlock. Keyboard Cleaning needs Accessibility access.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+            AccessibilitySettingsStatusView()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

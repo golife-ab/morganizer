@@ -182,10 +182,11 @@ struct ClipboardSettingsView: View {
             Text("Clipboard")
                 .font(.headline)
             Toggle("Show Clipboard History with ⌘⇧V", isOn: $module.shortcutEnabled)
-            Text("Keeps text, images and files. Skips concealed, transient, auto-generated and password-marked items.")
+            Text("Keeps text, images and files. Skips concealed, transient, auto-generated and password-marked items. Window titles need Accessibility access.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            AccessibilitySettingsStatusView()
             Stepper(
                 value: $module.maxHistoryCount,
                 in: ClipboardHistoryLimits.minimumCount ... ClipboardHistoryLimits.maximumCount
