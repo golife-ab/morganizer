@@ -4,17 +4,11 @@ struct ClipboardCompactView: View {
     @ObservedObject var module: ClipboardModule
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: "doc.on.doc")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
-            Text(module.latestPreview ?? "Clipboard")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: MorganizerTheme.Size.compactPillMinWidth - MorganizerTheme.Size.iconButton)
-        }
+        Text(module.latestPreview ?? "Clipboard")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 }
 
@@ -42,10 +36,7 @@ struct ClipboardExpandedView: View {
         }
         .padding(.horizontal, MorganizerTheme.Spacing.md)
         .padding(.vertical, MorganizerTheme.Spacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow(interactive: true)
     }
 
     private var actionRow: some View {
@@ -114,10 +105,7 @@ private struct ClipboardEntryRow: View {
             }
         }
         .padding(MorganizerTheme.Spacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected.opacity(entry.isPinned ? 1 : 0.65))
-        )
+        .morganizerGlassRow()
     }
 }
 

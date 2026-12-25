@@ -4,19 +4,11 @@ struct FocusCompactView: View {
     @ObservedObject var module: FocusModule
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: module.phase == .running ? "timer" : "timer.circle")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
-            Text(FocusTimeFormatting.clockString(totalSeconds: module.remainingSeconds))
-                .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            if module.phase == .running {
-                Text("·")
-                    .foregroundStyle(MorganizerTheme.ColorToken.accent)
-            }
-        }
+        Text(FocusTimeFormatting.clockString(totalSeconds: module.remainingSeconds))
+            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
@@ -50,10 +42,7 @@ struct FocusExpandedView: View {
         }
         .padding(MorganizerTheme.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow()
     }
 
     private var phaseLabel: String {
@@ -78,13 +67,12 @@ struct FocusExpandedView: View {
                             )
                             .padding(.horizontal, MorganizerTheme.Spacing.sm)
                             .padding(.vertical, MorganizerTheme.Spacing.xxs)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(
-                                        module.selectedPreset == preset
-                                            ? MorganizerTheme.ColorToken.tabSelected
-                                            : Color.white.opacity(0.06)
-                                    )
+                            .morganizerGlass(
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                tint: module.selectedPreset == preset
+                                    ? MorganizerTheme.ColorToken.accent.opacity(0.28)
+                                    : MorganizerTheme.ColorToken.glassTint,
+                                interactive: true
                             )
                     }
                     .buttonStyle(.plain)

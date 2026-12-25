@@ -4,13 +4,9 @@ struct NotesCompactView: View {
     @ObservedObject var module: NotesModule
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: "note.text")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
-                .accessibilityHidden(true)
+        HStack(spacing: MorganizerTheme.Spacing.xxs) {
             Text("Notes")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
             compactBadge
@@ -27,10 +23,7 @@ struct NotesCompactView: View {
             .fixedSize()
             .padding(.horizontal, MorganizerTheme.Spacing.xs)
             .padding(.vertical, 2)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(MorganizerTheme.ColorToken.tabSelected)
-            )
+            .morganizerGlass(in: Capsule(style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -89,10 +82,7 @@ struct NotesExpandedView: View {
             .padding(MorganizerTheme.Spacing.sm)
         }
         .frame(maxWidth: .infinity, minHeight: 110, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow(interactive: true)
     }
 
     private var actionRow: some View {

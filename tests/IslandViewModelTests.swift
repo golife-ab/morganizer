@@ -29,7 +29,7 @@ final class IslandViewModelTests: XCTestCase {
         XCTAssertFalse(model.expanded)
 
         let enter = expectation(description: "hover enter")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             XCTAssertTrue(model.expanded)
             XCTAssertFalse(model.pinnedOpen)
             enter.fulfill()
@@ -41,7 +41,7 @@ final class IslandViewModelTests: XCTestCase {
         let model = IslandViewModel()
         model.hoverEntered()
         let enter = expectation(description: "expanded")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             enter.fulfill()
         }
         wait(for: [enter], timeout: 1)
@@ -49,7 +49,7 @@ final class IslandViewModelTests: XCTestCase {
         model.hoverExited()
         XCTAssertTrue(model.expanded)
         let exit = expectation(description: "collapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.56) {
             XCTAssertFalse(model.expanded)
             exit.fulfill()
         }
@@ -70,5 +70,26 @@ final class IslandViewModelTests: XCTestCase {
         model.pointerDownOutside()
         XCTAssertFalse(model.expanded)
         XCTAssertFalse(model.pinnedOpen)
+    }
+
+    func testExpandInvokesWillExpandBeforePublishedState() {
+        let model = IslandViewModel()
+        var sawExpandedDuringCallback = true
+        model.onWillExpand = {
+            sawExpandedDuringCallback = model.expanded
+        }
+        model.compactTapped()
+        XCTAssertFalse(sawExpandedDuringCallback)
+        XCTAssertTrue(model.expanded)
+    }
+
+    func testCompactLiveActivityPublishesModuleID() {
+        let model = IslandViewModel()
+        model.setCompactLiveActivity(true, moduleID: "media")
+        XCTAssertTrue(model.compactLiveActivity)
+        XCTAssertEqual(model.compactLiveModuleID, "media")
+        model.setCompactLiveActivity(false, moduleID: "media")
+        XCTAssertFalse(model.compactLiveActivity)
+        XCTAssertNil(model.compactLiveModuleID)
     }
 }

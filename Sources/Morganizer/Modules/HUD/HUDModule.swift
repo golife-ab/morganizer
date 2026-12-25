@@ -6,9 +6,12 @@ public final class HUDModule: MorganizerModule {
     public let title = "HUD"
     public let systemImage = "slider.horizontal.3"
     @Published public var isEnabled = true
+    public var showsCompactLiveActivity: Bool { overlayActive }
+    public var compactLiveActivityRank: Int { 40 }
 
     @Published private(set) var volume = HUDVolumeSnapshot.unavailable
     @Published private(set) var brightness = HUDBrightnessSnapshot.unavailable
+    @Published private(set) var overlayActive = false
 
     private let volumeController: VolumeControlling
     private let brightnessController: BrightnessControlling
@@ -18,6 +21,10 @@ public final class HUDModule: MorganizerModule {
     private let refreshLock = NSLock()
     private var refreshInFlight = false
     private var isRunning = true
+    private var lastVolume: HUDVolumeSnapshot?
+    private var lastBrightness: HUDBrightnessSnapshot?
+    private var overlayHideWork: DispatchWorkItem?
+    private let overlayDuration: TimeInterval = 1.8
 
     public init(
         volumeController: VolumeControlling = SystemVolumeController(),
@@ -44,6 +51,9 @@ public final class HUDModule: MorganizerModule {
         isRunning = false
         pollTimer?.invalidate()
         pollTimer = nil
+        overlayHideWork?.cancel()
+        overlayHideWork = nil
+        overlayActive = false
         refreshLock.lock()
         refreshInFlight = false
         refreshLock.unlock()
@@ -77,8 +87,7 @@ public final class HUDModule: MorganizerModule {
                     self.refreshLock.unlock()
                 }
                 guard self.isRunning else { return }
-                self.volume = volumeSnapshot
-                self.brightness = brightnessSnapshot
+                self.publishSnapshots(volume: volumeSnapshot, brightness: brightnessSnapshot)
             }
         }
     }
@@ -109,5 +118,27 @@ public final class HUDModule: MorganizerModule {
             self.brightnessController.setBrightnessScalar(scalar)
             self.refresh()
         }
+    }
+
+    private func publishSnapshots(volume: HUDVolumeSnapshot, brightness: HUDBrightnessSnapshot) {
+        let volumeChanged = lastVolume.map { $0 != volume } ?? false
+        let brightnessChanged = lastBrightness.map { $0 != brightness } ?? false
+        self.volume = volume
+        self.brightness = brightness
+        lastVolume = volume
+        lastBrightness = brightness
+        if volumeChanged || brightnessChanged {
+            pulseOverlay()
+        }
+    }
+
+    private func pulseOverlay() {
+        overlayActive = true
+        overlayHideWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.overlayActive = false
+        }
+        overlayHideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + overlayDuration, execute: work)
     }
 }

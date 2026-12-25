@@ -207,4 +207,13 @@ final class FocusModuleTests: XCTestCase {
         _ = module.expandedContent()
         _ = module.settingsContent()
     }
+
+    func testLiveCompactActivityOnlyWhileTimerRuns() {
+        let module = FocusModule(calendarProbe: MockFocusCalendar(), calendarPollInterval: 10_000)
+        XCTAssertFalse(module.showsCompactLiveActivity)
+        module.startTimer()
+        XCTAssertTrue(module.showsCompactLiveActivity)
+        module.pauseTimer()
+        XCTAssertFalse(module.showsCompactLiveActivity)
+    }
 }

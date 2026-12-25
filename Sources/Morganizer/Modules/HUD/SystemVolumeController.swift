@@ -158,7 +158,7 @@ public struct SystemVolumeController: VolumeControlling {
 
     private func writeVirtualMainVolume(deviceID: AudioDeviceID, scalar: Float) -> Bool {
         var value = scalar
-        var size = UInt32(MemoryLayout<Float32>.size)
+        let size = UInt32(MemoryLayout<Float32>.size)
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
             mScope: kAudioDevicePropertyScopeOutput,

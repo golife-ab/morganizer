@@ -4,17 +4,11 @@ struct WindowUndoCompactView: View {
     @ObservedObject var module: WindowUndoModule
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: "macwindow")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
-            Text(module.lastClosedPreview ?? "Undo")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: MorganizerTheme.Size.compactPillMinWidth - MorganizerTheme.Size.iconButton)
-        }
+        Text(module.lastClosedPreview ?? "Undo")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 }
 
@@ -49,10 +43,7 @@ struct WindowUndoExpandedView: View {
         }
         .padding(MorganizerTheme.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow()
     }
 
     private var actionRow: some View {
@@ -139,10 +130,7 @@ private struct WindowUndoEntryRow: View {
             }
         }
         .padding(MorganizerTheme.Spacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected.opacity(0.65))
-        )
+        .morganizerGlassRow()
     }
 
     private var subtitle: String {

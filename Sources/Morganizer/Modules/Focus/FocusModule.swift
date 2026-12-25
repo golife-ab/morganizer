@@ -7,6 +7,8 @@ public final class FocusModule: MorganizerModule {
     public let title = "Focus"
     public let systemImage = "timer"
     @Published public var isEnabled = true
+    public var showsCompactLiveActivity: Bool { phase == .running }
+    public var compactLiveActivityRank: Int { 20 }
 
     @Published private(set) var selectedPreset: FocusTimerPreset
     @Published private(set) var phase: FocusRunPhase = .idle
