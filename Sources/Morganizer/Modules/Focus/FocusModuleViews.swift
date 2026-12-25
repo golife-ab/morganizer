@@ -16,7 +16,7 @@ struct FocusExpandedView: View {
     @ObservedObject var module: FocusModule
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             presetRow
             HStack(spacing: 18) {
                 Text(FocusTimeFormatting.clockString(totalSeconds: module.remainingSeconds))

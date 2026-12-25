@@ -27,9 +27,9 @@ struct MediaExpandedView: View {
     private var devices: [AudioOutputDevice] { module.outputDevices }
 
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 20) {
             HorizonArtwork()
-                .frame(width: 156, height: 156)
+                .frame(width: 144, height: 144)
             VStack(alignment: .leading, spacing: 0) {
                 metadata
                 Spacer(minLength: 8)
@@ -39,9 +39,9 @@ struct MediaExpandedView: View {
                     outputPicker
                 }
             }
-            .frame(height: 144)
+            .frame(height: 136)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
