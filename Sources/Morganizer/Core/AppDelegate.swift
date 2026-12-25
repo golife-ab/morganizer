@@ -13,7 +13,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        islandController = IslandController(registry: registry, viewModel: IslandViewModel())
+        islandController = IslandController(
+            registry: registry,
+            viewModel: IslandViewModel(),
+            onOpenSettings: { [weak self] in self?.openSettings() }
+        )
         islandController?.show()
         configureMenuBar()
         configureHotkey()
@@ -28,6 +32,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
+        islandController?.stop()
         registry.stopAll()
         hotkey.unregister()
     }

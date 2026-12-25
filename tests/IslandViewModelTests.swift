@@ -16,21 +16,59 @@ final class IslandViewModelTests: XCTestCase {
         XCTAssertFalse(model.pinnedOpen)
     }
 
-    func testHoverDoesNotPin() {
+    func testCompactTapPinsOpen() {
+        let model = IslandViewModel()
+        model.compactTapped()
+        XCTAssertTrue(model.expanded)
+        XCTAssertTrue(model.pinnedOpen)
+    }
+
+    func testHoverEnterDebounced() {
         let model = IslandViewModel()
         model.hoverEntered()
-        XCTAssertTrue(model.expanded)
-        XCTAssertFalse(model.pinnedOpen)
+        XCTAssertFalse(model.expanded)
+
+        let enter = expectation(description: "hover enter")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            XCTAssertTrue(model.expanded)
+            XCTAssertFalse(model.pinnedOpen)
+            enter.fulfill()
+        }
+        wait(for: [enter], timeout: 1)
+    }
+
+    func testHoverExitGraceCollapsesWhenUnpinned() {
+        let model = IslandViewModel()
+        model.hoverEntered()
+        let enter = expectation(description: "expanded")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            enter.fulfill()
+        }
+        wait(for: [enter], timeout: 1)
 
         model.hoverExited()
-        XCTAssertFalse(model.expanded)
+        XCTAssertTrue(model.expanded)
+        let exit = expectation(description: "collapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            XCTAssertFalse(model.expanded)
+            exit.fulfill()
+        }
+        wait(for: [exit], timeout: 1)
     }
 
     func testHoverExitKeepsPinnedOpen() {
         let model = IslandViewModel()
-        model.toggleExpanded()
+        model.compactTapped()
         model.hoverExited()
         XCTAssertTrue(model.expanded)
         XCTAssertTrue(model.pinnedOpen)
+    }
+
+    func testPointerDownOutsideCollapses() {
+        let model = IslandViewModel()
+        model.compactTapped()
+        model.pointerDownOutside()
+        XCTAssertFalse(model.expanded)
+        XCTAssertFalse(model.pinnedOpen)
     }
 }

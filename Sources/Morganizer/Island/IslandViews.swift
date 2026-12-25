@@ -3,19 +3,40 @@ import SwiftUI
 struct IslandRootView: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var registry: ModuleRegistry
+    let screenGeometry: NotchLayout.ScreenGeometry
+    let onOpenSettings: () -> Void
     @State private var selectedModuleID: String?
 
-    var body: some View {
-        ZStack {
-            if viewModel.expanded {
-                expandedHub
-                    .transition(.scale(scale: 0.92, anchor: .top).combined(with: .opacity))
-            } else {
-                compactPill
-                    .transition(.scale(scale: 0.9, anchor: .top).combined(with: .opacity))
-            }
+    private var chromeHeight: CGFloat {
+        if viewModel.expanded {
+            return max(screenGeometry.notchHeight, NotchLayout.compactMinBodyHeight)
+                + MorganizerTheme.Size.expandedHubHeight
         }
-        .animation(MorganizerTheme.spring, value: viewModel.expanded)
+        return NotchLayout.compactBodyHeight(for: screenGeometry)
+    }
+
+    private var chromeWidth: CGFloat {
+        if viewModel.expanded {
+            return MorganizerTheme.Size.expandedHubWidth
+        }
+        if screenGeometry.isNotchedDisplay {
+            return screenGeometry.notchWidth + 2 * NotchLayout.wingWidth
+        }
+        return NotchLayout.nonNotchCompactWidth
+    }
+
+    var body: some View {
+        NotchChrome(expanded: viewModel.expanded, screen: screenGeometry) {
+            Group {
+                if viewModel.expanded {
+                    expandedHub
+                } else {
+                    compactIsland
+                }
+            }
+            .animation(MorganizerTheme.spring, value: viewModel.expanded)
+        }
+        .frame(width: chromeWidth, height: chromeHeight)
         .onHover { hovering in
             if hovering {
                 viewModel.hoverEntered()
@@ -36,73 +57,144 @@ struct IslandRootView: View {
         registry.enabledModules().map(\.id)
     }
 
-    private var compactPill: some View {
-        PillView {
-            HStack(spacing: MorganizerTheme.Spacing.sm) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                if let module = activeModule {
-                    module.compactContentErased()
-                } else {
-                    Text("Morganizer")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
+    private var compactIsland: some View {
+        Group {
+            if screenGeometry.isNotchedDisplay {
+                notchedCompact
+            } else {
+                plainCompact
             }
         }
-        .onTapGesture { viewModel.togglePinned() }
+        .contentShape(Rectangle())
+        .onTapGesture { viewModel.compactTapped() }
+    }
+
+    private var notchedCompact: some View {
+        let bodyHeight = NotchLayout.compactBodyHeight(for: screenGeometry)
+        return HStack(spacing: 0) {
+            leftWing(height: bodyHeight)
+            Color.clear
+                .frame(width: screenGeometry.notchWidth)
+            rightWing(height: bodyHeight)
+        }
+        .frame(height: bodyHeight, alignment: .bottom)
+        .padding(.top, max(0, screenGeometry.notchHeight - bodyHeight))
+    }
+
+    private var plainCompact: some View {
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
+            leadingModuleIcon
+            if let module = activeModule {
+                module.compactContentErased()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("Morganizer")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.horizontal, MorganizerTheme.Spacing.md)
+        .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry))
+    }
+
+    private func leftWing(height: CGFloat) -> some View {
+        HStack(spacing: MorganizerTheme.Spacing.xs) {
+            leadingModuleIcon
+        }
+        .frame(width: NotchLayout.wingWidth, height: height, alignment: .center)
+    }
+
+    private func rightWing(height: CGFloat) -> some View {
+        HStack(spacing: MorganizerTheme.Spacing.xs) {
+            if let module = activeModule {
+                module.compactContentErased()
+                    .lineLimit(1)
+            } else {
+                Text("Morganizer")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+        .frame(width: NotchLayout.wingWidth, height: height, alignment: .center)
+    }
+
+    private var leadingModuleIcon: some View {
+        Image(systemName: activeModule?.systemImage ?? "square.grid.2x2")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(MorganizerTheme.ColorToken.accent)
     }
 
     private var expandedHub: some View {
         VStack(spacing: MorganizerTheme.Spacing.sm) {
-            tabBar
-            CardView {
-                hubContent
-            }
-            .frame(
-                width: MorganizerTheme.Size.expandedHubWidth,
-                height: MorganizerTheme.Size.expandedHubHeight
-            )
+            Color.clear
+                .frame(height: max(screenGeometry.notchHeight, NotchLayout.compactMinBodyHeight))
+            headerBar
+            innerSurface
+                .frame(maxHeight: .infinity)
         }
+        .padding(.horizontal, MorganizerTheme.Spacing.lg)
+        .padding(.bottom, MorganizerTheme.Spacing.lg)
     }
 
-    private var tabBar: some View {
+    private var headerBar: some View {
         let modules = registry.enabledModules()
         return HStack(spacing: MorganizerTheme.Spacing.xs) {
-            if modules.isEmpty {
-                EmptyView()
-            } else {
+            if !modules.isEmpty {
                 ForEach(modules, id: \.id) { module in
-                    IconButton(
-                        systemImage: module.systemImage,
-                        accessibilityLabel: module.title
-                    ) {
-                        selectedModuleID = module.id
-                    }
-                    .background(
-                        RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button)
-                            .fill(selectedModuleID == module.id ? MorganizerTheme.ColorToken.tabSelected : .clear)
-                    )
+                    moduleTab(module)
                 }
             }
             Spacer(minLength: 0)
-            IconButton(systemImage: "minus.circle", accessibilityLabel: "Collapse") {
+            IconButton(systemImage: "gearshape", accessibilityLabel: "Settings") {
+                onOpenSettings()
+            }
+            IconButton(systemImage: "chevron.up", accessibilityLabel: "Collapse") {
                 viewModel.collapse()
             }
         }
-        .padding(.horizontal, MorganizerTheme.Spacing.sm)
+    }
+
+    private func moduleTab(_ module: any MorganizerModule) -> some View {
+        let selected = selectedModuleID == module.id
+        return Button {
+            selectedModuleID = module.id
+        } label: {
+            HStack(spacing: MorganizerTheme.Spacing.xxs) {
+                Image(systemName: module.systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(module.title)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, MorganizerTheme.Spacing.md)
+            .padding(.vertical, MorganizerTheme.Spacing.xs)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(selected ? MorganizerTheme.ColorToken.tabSelected : .clear)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
-    private var hubContent: some View {
+    private var innerSurface: some View {
         let modules = registry.enabledModules()
-        if modules.isEmpty {
-            emptyState
-        } else if let module = activeModule {
-            module.expandedContentErased()
-        } else {
-            emptyState
+        Group {
+            if modules.isEmpty {
+                emptyState
+            } else if let module = activeModule {
+                module.expandedContentErased()
+            } else {
+                emptyState
+            }
         }
+        .padding(MorganizerTheme.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.innerSurface, style: .continuous)
+                .fill(MorganizerTheme.ColorToken.islandInnerSurface)
+        )
     }
 
     private var emptyState: some View {
@@ -113,7 +205,7 @@ struct IslandRootView: View {
             Text("Welcome to Morganizer")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text("Modules you enable will appear here. Phase 3 adds Media, HUD, Clipboard, and more.")
+            Text("Enable modules in Settings to populate the island.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .multilineTextAlignment(.center)
