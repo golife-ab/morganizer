@@ -1,21 +1,30 @@
-MIT License
+GoLife AB Source-Available Non-Commercial License
 
-Copyright (c) 2026 GoLife AB
+Copyright (c) 2026 GoLife AB. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Contact: hej@golife.se
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to view,
+study, and use the Software solely for personal, non-commercial purposes,
+subject to the following conditions:
+
+1. You may not use the Software, or any portion of it, for any commercial
+   purpose without a separate written agreement with GoLife AB.
+
+2. You may not sell, sublicense, or distribute the Software for a fee, or
+   bundle it with commercial products or services, except with express written
+   permission from GoLife AB.
+
+3. You may not remove or alter this license notice or any copyright notice in
+   the Software or its documentation.
+
+4. Redistributions of source or binary forms, if permitted under a separate
+   agreement with GoLife AB, must retain this license and copyright notice.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+GOLIFE AB BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
