@@ -17,6 +17,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         islandController?.show()
         configureMenuBar()
         configureHotkey()
+        registry.register(MediaModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
     }
