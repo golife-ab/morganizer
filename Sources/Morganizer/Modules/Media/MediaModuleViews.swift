@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct MediaCompactView: View {
-    let snapshot: NowPlayingSnapshot
+    @ObservedObject var module: MediaModule
+
+    private var snapshot: NowPlayingSnapshot { module.nowPlaying }
 
     var body: some View {
         HStack(spacing: MorganizerTheme.Spacing.xs) {
@@ -12,17 +14,17 @@ struct MediaCompactView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: MorganizerTheme.Size.compactPillMinWidth - MorganizerTheme.Size.iconButton)
         }
     }
 }
 
 struct MediaExpandedView: View {
-    let snapshot: NowPlayingSnapshot
-    let devices: [AudioOutputDevice]
-    let onPlayPause: () -> Void
-    let onNext: () -> Void
-    let onPrevious: () -> Void
-    let onSelectDevice: (UInt32) -> Void
+    @ObservedObject var module: MediaModule
+
+    private var snapshot: NowPlayingSnapshot { module.nowPlaying }
+    private var devices: [AudioOutputDevice] { module.outputDevices }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
@@ -40,6 +42,7 @@ struct MediaExpandedView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .truncationMode(.tail)
             if snapshot.isIdle {
                 Text("Open Music or Spotify to control playback from the island.")
                     .font(.system(size: 12))
@@ -49,11 +52,13 @@ struct MediaExpandedView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 if !snapshot.album.isEmpty {
                     Text(snapshot.album)
                         .font(.system(size: 11))
                         .foregroundStyle(MorganizerTheme.ColorToken.secondaryText.opacity(0.85))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 Text(clientLabel)
                     .font(.system(size: 10, weight: .medium))
@@ -78,7 +83,7 @@ struct MediaExpandedView: View {
     private var transportRow: some View {
         HStack(spacing: MorganizerTheme.Spacing.md) {
             IconButton(systemImage: "backward.fill", accessibilityLabel: "Previous track") {
-                onPrevious()
+                module.skipBackward()
             }
             .disabled(snapshot.isIdle)
 
@@ -86,12 +91,12 @@ struct MediaExpandedView: View {
                 systemImage: snapshot.isPlaying ? "pause.fill" : "play.fill",
                 accessibilityLabel: snapshot.isPlaying ? "Pause" : "Play"
             ) {
-                onPlayPause()
+                module.togglePlayPause()
             }
             .disabled(snapshot.isIdle)
 
             IconButton(systemImage: "forward.fill", accessibilityLabel: "Next track") {
-                onNext()
+                module.skipForward()
             }
             .disabled(snapshot.isIdle)
             Spacer(minLength: 0)
@@ -125,7 +130,7 @@ struct MediaExpandedView: View {
                 devices.first(where: { $0.isDefault })?.id ?? devices.first?.id ?? 0
             },
             set: { newValue in
-                onSelectDevice(newValue)
+                module.selectOutputDevice(id: newValue)
             }
         )
     }

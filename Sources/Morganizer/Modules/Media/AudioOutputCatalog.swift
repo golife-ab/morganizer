@@ -102,15 +102,21 @@ public struct AudioOutputCatalog: Sendable {
             mElement: kAudioObjectPropertyElementMain
         )
         var dataSize: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(deviceID, &address, 0, nil, &dataSize) == noErr else {
+        guard AudioObjectGetPropertyDataSize(deviceID, &address, 0, nil, &dataSize) == noErr,
+              dataSize > 0 else {
             return false
         }
-        let bufferListPointer = UnsafeMutablePointer<AudioBufferList>.allocate(capacity: 1)
-        defer { bufferListPointer.deallocate() }
-        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &dataSize, bufferListPointer) == noErr else {
+        let rawBytes = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(dataSize),
+            alignment: MemoryLayout<AudioBufferList>.alignment
+        )
+        defer { rawBytes.deallocate() }
+        let bufferList = rawBytes.bindMemory(to: AudioBufferList.self, capacity: 1)
+        var mutableSize = dataSize
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &mutableSize, bufferList) == noErr else {
             return false
         }
-        let buffers = UnsafeMutableAudioBufferListPointer(bufferListPointer)
+        let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
         return buffers.contains { $0.mNumberChannels > 0 }
     }
 

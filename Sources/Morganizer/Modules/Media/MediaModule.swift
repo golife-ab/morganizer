@@ -15,6 +15,9 @@ public final class MediaModule: MorganizerModule {
     private let audioCatalog: AudioOutputCatalog
     private var pollTimer: Timer?
     private let pollInterval: TimeInterval
+    private let workQueue = DispatchQueue(label: "se.golife.morganizer.media.work", qos: .utility)
+    private let refreshLock = NSLock()
+    private var refreshInFlight = false
 
     public init(
         probe: NowPlayingProbe = NowPlayingProbe(),
@@ -42,18 +45,11 @@ public final class MediaModule: MorganizerModule {
     }
 
     public func compactContent() -> some View {
-        MediaCompactView(snapshot: nowPlaying)
+        MediaCompactView(module: self)
     }
 
     public func expandedContent() -> some View {
-        MediaExpandedView(
-            snapshot: nowPlaying,
-            devices: outputDevices,
-            onPlayPause: { [weak self] in self?.togglePlayPause() },
-            onNext: { [weak self] in self?.skipForward() },
-            onPrevious: { [weak self] in self?.skipBackward() },
-            onSelectDevice: { [weak self] id in self?.selectOutputDevice(id: id) }
-        )
+        MediaExpandedView(module: self)
     }
 
     public func settingsContent() -> some View {
@@ -61,30 +57,59 @@ public final class MediaModule: MorganizerModule {
     }
 
     func refresh() {
-        nowPlaying = probe.currentSnapshot()
-        outputDevices = audioCatalog.listDevices()
+        refreshLock.lock()
+        guard !refreshInFlight else {
+            refreshLock.unlock()
+            return
+        }
+        refreshInFlight = true
+        refreshLock.unlock()
+
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            let snapshot = self.probe.currentSnapshot()
+            let devices = self.audioCatalog.listDevices()
+            DispatchQueue.main.async {
+                self.nowPlaying = snapshot
+                self.outputDevices = devices
+                self.refreshLock.lock()
+                self.refreshInFlight = false
+                self.refreshLock.unlock()
+            }
+        }
     }
 
     func togglePlayPause() {
-        guard !nowPlaying.isIdle else { return }
-        probe.togglePlayPause(snapshot: nowPlaying)
-        refresh()
+        let snapshot = nowPlaying
+        guard !snapshot.isIdle else { return }
+        workQueue.async { [weak self] in
+            self?.probe.togglePlayPause(snapshot: snapshot)
+            self?.refresh()
+        }
     }
 
     func skipForward() {
-        guard !nowPlaying.isIdle else { return }
-        probe.nextTrack(snapshot: nowPlaying)
-        refresh()
+        let snapshot = nowPlaying
+        guard !snapshot.isIdle else { return }
+        workQueue.async { [weak self] in
+            self?.probe.nextTrack(snapshot: snapshot)
+            self?.refresh()
+        }
     }
 
     func skipBackward() {
-        guard !nowPlaying.isIdle else { return }
-        probe.previousTrack(snapshot: nowPlaying)
-        refresh()
+        let snapshot = nowPlaying
+        guard !snapshot.isIdle else { return }
+        workQueue.async { [weak self] in
+            self?.probe.previousTrack(snapshot: snapshot)
+            self?.refresh()
+        }
     }
 
     func selectOutputDevice(id: UInt32) {
-        guard audioCatalog.setDefaultOutput(deviceID: id) else { return }
-        refresh()
+        workQueue.async { [weak self] in
+            guard let self, self.audioCatalog.setDefaultOutput(deviceID: id) else { return }
+            self.refresh()
+        }
     }
 }

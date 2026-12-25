@@ -19,9 +19,14 @@ public struct SystemAppleScriptRunner: AppleScriptRunning {
 
 public struct NowPlayingProbe: Sendable {
     private let runner: AppleScriptRunning
+    private let appRunning: PlaybackAppRunning
 
-    public init(runner: AppleScriptRunning = SystemAppleScriptRunner()) {
+    public init(
+        runner: AppleScriptRunning = SystemAppleScriptRunner(),
+        appRunning: PlaybackAppRunning = SystemPlaybackAppRunning()
+    ) {
         self.runner = runner
+        self.appRunning = appRunning
     }
 
     public func currentSnapshot() -> NowPlayingSnapshot {
@@ -53,6 +58,7 @@ public struct NowPlayingProbe: Sendable {
     }
 
     private func probe(client: PlaybackClient) -> NowPlayingSnapshot? {
+        guard appRunning.isRunning(client: client) else { return nil }
         let source = scriptBody(for: client)
         guard let raw = runner.run(source: source)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty,
@@ -63,6 +69,7 @@ public struct NowPlayingProbe: Sendable {
     }
 
     private func sendTransport(_ client: PlaybackClient, command: String) {
+        guard appRunning.isRunning(client: client) else { return }
         let appName = applicationName(for: client)
         let source = """
         tell application "\(appName)"
@@ -82,12 +89,6 @@ public struct NowPlayingProbe: Sendable {
     private func scriptBody(for client: PlaybackClient) -> String {
         let appName = applicationName(for: client)
         return """
-        tell application "System Events"
-            set running to (name of processes) contains "\(appName)"
-        end tell
-        if not running then
-            return "idle"
-        end if
         tell application "\(appName)"
             try
                 set trackName to name of current track

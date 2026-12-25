@@ -3,6 +3,13 @@ import Foundation
 public enum PlaybackClient: String, CaseIterable, Equatable, Sendable {
     case music
     case spotify
+
+    public var bundleIdentifier: String {
+        switch self {
+        case .music: return "com.apple.Music"
+        case .spotify: return "com.spotify.client"
+        }
+    }
 }
 
 public struct NowPlayingSnapshot: Equatable, Sendable {
