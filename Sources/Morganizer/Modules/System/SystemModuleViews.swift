@@ -57,10 +57,11 @@ struct SystemExpandedView: View {
             SystemRingGauge(
                 title: "Memory",
                 color: .cyan,
-                fraction: module.metrics.memoryFraction,
-                percentText: "\(module.metrics.memoryPercent)%",
-                detail: memoryDetail
+                fraction: module.metrics.memoryFraction ?? 0,
+                percentText: module.metrics.memoryPercentText,
+                detail: nil
             )
+            .accessibilityLabel("Memory pressure")
             SystemRingGauge(
                 title: "Disk",
                 color: .orange,
@@ -74,11 +75,6 @@ struct SystemExpandedView: View {
 
     private var cpuDetail: String {
         module.metrics.processorCount > 0 ? "\(module.metrics.processorCount) cores" : "CPU"
-    }
-
-    private var memoryDetail: String {
-        guard module.metrics.memoryTotalBytes > 0 else { return "Memory" }
-        return "\(SystemMetricsFormatting.gigabytes(module.metrics.memoryUsedBytes)) / \(SystemMetricsFormatting.gigabytes(module.metrics.memoryTotalBytes))"
     }
 
     private var diskDetail: String {
@@ -201,7 +197,7 @@ private struct SystemRingGauge: View {
     let color: Color
     let fraction: Double
     let percentText: String
-    let detail: String
+    let detail: String?
 
     var body: some View {
         VStack(spacing: 5) {
@@ -233,7 +229,8 @@ private struct SystemRingGauge: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: 88, maxHeight: 88)
-            Text(detail)
+            // Reserve one line so all three rings stay aligned at constrained heights.
+            Text(detail ?? " ")
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
@@ -244,6 +241,6 @@ private struct SystemRingGauge: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue("\(percentText), \(detail)")
+        .accessibilityValue(detail.map { "\(percentText), \($0)" } ?? percentText)
     }
 }

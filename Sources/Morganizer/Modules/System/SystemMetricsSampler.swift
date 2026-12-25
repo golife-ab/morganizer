@@ -13,14 +13,12 @@ public final class DarwinSystemMetricsSampler: SystemMetricsSampling {
 
     public func sample() -> SystemMetricsSnapshot {
         let cpu = sampleCPU()
-        let memory = sampleMemory()
+        let memory = sampleMemoryPressure()
         let disk = sampleDisk()
         return SystemMetricsSnapshot(
             cpuFraction: cpu.fraction,
-            memoryFraction: memory.fraction,
+            memoryFraction: memory,
             diskFraction: disk.fraction,
-            memoryUsedBytes: memory.usedBytes,
-            memoryTotalBytes: memory.totalBytes,
             diskUsedBytes: disk.usedBytes,
             diskTotalBytes: disk.totalBytes,
             processorCount: cpu.processorCount,
@@ -78,29 +76,13 @@ public final class DarwinSystemMetricsSampler: SystemMetricsSampling {
         return (samples, Int(processorCount))
     }
 
-    private func sampleMemory() -> (fraction: Double, usedBytes: UInt64, totalBytes: UInt64) {
-        let totalBytes = ProcessInfo.processInfo.physicalMemory
-        var stats = vm_statistics64()
-        var count = mach_msg_type_number_t(
-            MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride
-        )
-        let status = withUnsafeMutablePointer(to: &stats) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, rebound, &count)
-            }
-        }
-        guard status == KERN_SUCCESS else {
-            return (0, 0, totalBytes)
-        }
-        let pageSize = UInt64(vm_kernel_page_size)
-        let used = SystemMemoryMath.usedBytes(
-            internalPages: UInt64(stats.internal_page_count),
-            purgeablePages: UInt64(stats.purgeable_count),
-            wiredPages: UInt64(stats.wire_count),
-            compressorPages: UInt64(stats.compressor_page_count),
-            pageSize: pageSize
-        )
-        return (SystemMemoryMath.usedFraction(usedBytes: used, totalBytes: totalBytes), used, totalBytes)
+    private func sampleMemoryPressure() -> Double? {
+        // The same kernel level that memory_pressure -Q reports as system-wide free memory.
+        var freePercent: Int32 = 0
+        var size = MemoryLayout.size(ofValue: freePercent)
+        guard sysctlbyname("kern.memorystatus_level", &freePercent, &size, nil, 0) == 0,
+              size == MemoryLayout<Int32>.size else { return nil }
+        return SystemMemoryMath.pressureFraction(freePercent: Int(freePercent))
     }
 
     private func sampleDisk() -> (fraction: Double, usedBytes: UInt64, totalBytes: UInt64) {

@@ -5,10 +5,8 @@ import XCTest
 private final class FakeSystemSampler: SystemMetricsSampling {
     var snapshot = SystemMetricsSnapshot(
         cpuFraction: 0.42,
-        memoryFraction: 0.61,
+        memoryFraction: SystemMemoryMath.pressureFraction(freePercent: 46),
         diskFraction: 0.33,
-        memoryUsedBytes: 8_589_934_592,
-        memoryTotalBytes: 17_179_869_184,
         diskUsedBytes: 200_000_000_000,
         diskTotalBytes: 500_000_000_000,
         processorCount: 8,
@@ -136,33 +134,20 @@ final class SystemMetricsMathTests: XCTestCase {
         )
     }
 
-    func testMemoryCountsNonPurgeableAppWiredAndCompressedPages() {
-        let used = SystemMemoryMath.usedBytes(
-            internalPages: 100,
-            purgeablePages: 20,
-            wiredPages: 50,
-            compressorPages: 25,
-            pageSize: 16_384
-        )
-        XCTAssertEqual(used, 155 * 16_384)
-        XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: used, totalBytes: 200 * 16_384), 0.775, accuracy: 0.0001)
+    func testMemoryPressureInvertsSystemWideFreePercentage() {
+        XCTAssertEqual(SystemMemoryMath.pressureFraction(freePercent: 46), 0.54)
+        XCTAssertEqual(SystemMemoryMath.pressureFraction(freePercent: 43), 0.57)
+        XCTAssertEqual(SystemMemoryMath.pressureFraction(freePercent: 0), 1)
+        XCTAssertEqual(SystemMemoryMath.pressureFraction(freePercent: 100), 0)
     }
 
-    func testExcessPurgeablePagesDoNotSubtractFromWiredOrCompressedMemory() {
-        let used = SystemMemoryMath.usedBytes(
-            internalPages: 10,
-            purgeablePages: 12,
-            wiredPages: 5,
-            compressorPages: 3,
-            pageSize: 4096
-        )
-        XCTAssertEqual(used, 8 * 4096)
-    }
-
-    func testMemoryFractionBounds() {
-        XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 8, totalBytes: 16), 0.5, accuracy: 0.0001)
-        XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 4, totalBytes: 0), 0)
-        XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 32, totalBytes: 16), 1)
+    func testUnavailableMemoryPressureIsDistinctFromZero() {
+        XCTAssertNil(SystemMemoryMath.pressureFraction(freePercent: -1))
+        XCTAssertNil(SystemMemoryMath.pressureFraction(freePercent: 101))
+        var snapshot = SystemMetricsSnapshot.idle
+        XCTAssertEqual(snapshot.memoryPercentText, "—")
+        snapshot.memoryFraction = SystemMemoryMath.pressureFraction(freePercent: 100)
+        XCTAssertEqual(snapshot.memoryPercentText, "0%")
     }
 
     func testDiskUsedFractionClampsAvailable() {
@@ -219,8 +204,6 @@ final class SystemMetricsMathTests: XCTestCase {
             cpuFraction: 1.8,
             memoryFraction: -0.2,
             diskFraction: 0.5,
-            memoryUsedBytes: 1,
-            memoryTotalBytes: 2,
             diskUsedBytes: 1,
             diskTotalBytes: 2,
             processorCount: 4,
@@ -262,7 +245,8 @@ final class SystemModuleTests: XCTestCase {
         let done = expectation(description: "metrics published")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             XCTAssertEqual(module.metrics.cpuPercent, 42)
-            XCTAssertEqual(module.metrics.memoryPercent, 61)
+            XCTAssertEqual(module.metrics.memoryPercent, 54)
+            XCTAssertEqual(module.metrics.memoryPercentText, "54%")
             XCTAssertEqual(module.metrics.diskPercent, 33)
             XCTAssertEqual(module.metrics.processorCount, 8)
             XCTAssertGreaterThanOrEqual(sampler.sampleCount, 1)
@@ -279,8 +263,6 @@ final class SystemModuleTests: XCTestCase {
             cpuFraction: 0.99,
             memoryFraction: 0.99,
             diskFraction: 0.99,
-            memoryUsedBytes: 1,
-            memoryTotalBytes: 2,
             diskUsedBytes: 1,
             diskTotalBytes: 2,
             processorCount: 2,
@@ -497,9 +479,7 @@ final class DarwinSystemMetricsSamplerTests: XCTestCase {
         let snapshot = sampler.sample()
         XCTAssertGreaterThanOrEqual(snapshot.cpuFraction, 0)
         XCTAssertLessThanOrEqual(snapshot.cpuFraction, 1)
-        XCTAssertGreaterThan(snapshot.memoryTotalBytes, 0)
-        XCTAssertGreaterThanOrEqual(snapshot.memoryFraction, 0)
-        XCTAssertLessThanOrEqual(snapshot.memoryFraction, 1)
+        XCTAssertTrue((0...1).contains(snapshot.memoryFraction ?? -1))
         XCTAssertGreaterThan(snapshot.diskTotalBytes, 0)
         XCTAssertGreaterThanOrEqual(snapshot.diskFraction, 0)
         XCTAssertLessThanOrEqual(snapshot.diskFraction, 1)
