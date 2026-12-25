@@ -96,7 +96,10 @@ struct IslandRootView: View {
         .onChange(of: registry.modules.count) { _, _ in
             syncSelection()
         }
-        .onChange(of: enabledModuleIDs) { _, _ in
+        .onChange(of: islandModuleIDs) { _, _ in
+            syncSelection()
+        }
+        .onChange(of: viewModel.selectedModuleID) { _, _ in
             syncSelection()
         }
         .onAppear { syncSelection() }
@@ -112,8 +115,8 @@ struct IslandRootView: View {
         )
     }
 
-    private var enabledModuleIDs: [String] {
-        registry.enabledModules().map(\.id)
+    private var islandModuleIDs: [String] {
+        registry.islandModules().map(\.id)
     }
 
     private var compactDropTargeted: Binding<Bool> {
@@ -233,16 +236,22 @@ struct IslandRootView: View {
         let accepted = registry.enabledModules().contains { $0.acceptCompactDrop(providers: providers) }
         if accepted {
             viewModel.fileDragDropped()
-            viewModel.selectedModuleID = IslandViewModel.shelfModuleID
+            if islandModuleIDs.contains(IslandViewModel.shelfModuleID) {
+                viewModel.selectedModuleID = IslandViewModel.shelfModuleID
+            } else {
+                syncSelection()
+            }
         }
         return accepted
     }
 
     private func syncSelection() {
-        let enabled = registry.enabledModules()
-        if let selectedModuleID = viewModel.selectedModuleID, enabled.contains(where: { $0.id == selectedModuleID }) {
-            return
+        let resolved = IslandTabSelection.resolved(
+            current: viewModel.selectedModuleID,
+            visibleIDs: islandModuleIDs
+        )
+        if viewModel.selectedModuleID != resolved {
+            viewModel.selectedModuleID = resolved
         }
-        viewModel.selectedModuleID = enabled.first?.id
     }
 }

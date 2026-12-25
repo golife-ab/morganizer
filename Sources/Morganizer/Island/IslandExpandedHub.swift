@@ -37,7 +37,7 @@ struct IslandExpandedHub: View {
         .overlay {
             if let activeModule {
                 HStack(spacing: 2) {
-                    ForEach(registry.enabledModules(), id: \.id) { module in
+                    ForEach(registry.islandModules(), id: \.id) { module in
                         moduleTab(module, selected: activeModule.id == module.id)
                     }
                 }
@@ -105,7 +105,7 @@ struct IslandExpandedHub: View {
             Text("Welcome to Morganizer")
                 .font(.headline)
                 .foregroundStyle(.white)
-            Text("Enable modules in Settings to populate the island.")
+            Text("Show modules in Settings to populate the island.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .multilineTextAlignment(.center)
@@ -115,9 +115,9 @@ struct IslandExpandedHub: View {
 
     private var activeModule: (any MorganizerModule)? {
         if let selectedModuleID,
-           let module = registry.enabledModules().first(where: { $0.id == selectedModuleID }) {
+           let module = registry.islandModules().first(where: { $0.id == selectedModuleID }) {
             return module
         }
-        return registry.enabledModules().first
+        return registry.islandModules().first
     }
 }

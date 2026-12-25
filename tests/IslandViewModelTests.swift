@@ -173,6 +173,16 @@ final class IslandViewModelTests: XCTestCase {
         XCTAssertTrue(model.fileDragActive)
     }
 
+    func testSelectionCanClearWhenNoIslandModulesRemain() {
+        let model = IslandViewModel()
+        model.selectedModuleID = "media"
+        model.selectedModuleID = IslandTabSelection.resolved(
+            current: model.selectedModuleID,
+            visibleIDs: []
+        )
+        XCTAssertNil(model.selectedModuleID)
+    }
+
     func testCompactLiveActivityPublishesModuleID() {
         let model = IslandViewModel()
         model.setCompactLiveActivity(true, moduleID: "media")

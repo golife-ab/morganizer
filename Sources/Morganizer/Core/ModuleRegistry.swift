@@ -16,6 +16,11 @@ public final class ModuleRegistry: ObservableObject {
                 self?.applyModuleEnabledChange(id: change.id, enabled: change.enabled)
             }
             .store(in: &cancellables)
+        settings.moduleIslandVisibilityChanged
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
 
     public func register(_ module: any MorganizerModule) {
@@ -34,6 +39,11 @@ public final class ModuleRegistry: ObservableObject {
 
     public func enabledModules() -> [any MorganizerModule] {
         modules.filter { settings.isModuleEnabled(id: $0.id) && $0.isEnabled }
+    }
+
+    /// Enabled modules that should appear as tabs in the expanded Island.
+    public func islandModules() -> [any MorganizerModule] {
+        enabledModules().filter { settings.isModuleShownInIsland(id: $0.id) }
     }
 
     public func module(id: String) -> (any MorganizerModule)? {

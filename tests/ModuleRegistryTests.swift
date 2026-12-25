@@ -96,4 +96,61 @@ final class ModuleRegistryTests: XCTestCase {
         XCTAssertEqual(registry.enabledModules().count, 1)
         defaults.removePersistentDomain(forName: suite)
     }
+
+    func testHidingEnabledModuleKeepsItRunningAndRemovesIslandTab() {
+        let suite = "reg.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let settings = SettingsStore(defaults: defaults)
+        let registry = ModuleRegistry(settings: settings)
+        let module = DemoModule(id: "media", title: "Media")
+        registry.register(module)
+        registry.startAll()
+
+        settings.setModuleShownInIsland(id: "media", shown: false)
+
+        XCTAssertTrue(module.isEnabled)
+        XCTAssertEqual(module.stopCount, 0)
+        XCTAssertEqual(registry.enabledModules().map(\.id), ["media"])
+        XCTAssertTrue(registry.islandModules().isEmpty)
+
+        settings.setModuleShownInIsland(id: "media", shown: true)
+        XCTAssertEqual(registry.islandModules().map(\.id), ["media"])
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    func testDisablingModuleStopsItAndRemovesIslandTab() {
+        let suite = "reg.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let settings = SettingsStore(defaults: defaults)
+        let registry = ModuleRegistry(settings: settings)
+        let module = DemoModule(id: "clipboard", title: "Clipboard")
+        registry.register(module)
+        registry.startAll()
+        settings.setModuleShownInIsland(id: "clipboard", shown: true)
+
+        settings.setModuleEnabled(id: "clipboard", enabled: false)
+
+        XCTAssertFalse(module.isEnabled)
+        XCTAssertEqual(module.stopCount, 1)
+        XCTAssertTrue(registry.enabledModules().isEmpty)
+        XCTAssertTrue(registry.islandModules().isEmpty)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    func testIslandModulesPreserveEnabledOrderAndSkipHiddenTabs() {
+        let suite = "reg.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let settings = SettingsStore(defaults: defaults)
+        let registry = ModuleRegistry(settings: settings)
+        registry.register(DemoModule(id: "media", title: "Media"))
+        registry.register(DemoModule(id: "notes", title: "Notes"))
+        registry.register(DemoModule(id: "hud", title: "HUD"))
+
+        settings.setModuleShownInIsland(id: "notes", shown: false)
+        settings.setModuleEnabled(id: "hud", enabled: false)
+
+        XCTAssertEqual(registry.enabledModules().map(\.id), ["media", "notes"])
+        XCTAssertEqual(registry.islandModules().map(\.id), ["media"])
+        defaults.removePersistentDomain(forName: suite)
+    }
 }

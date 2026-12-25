@@ -8,6 +8,10 @@ public protocol MorganizerModule: AnyObject, ObservableObject {
     var title: String { get }
     var systemImage: String { get }
     var isEnabled: Bool { get set }
+    /// True when the module has hotkeys, overlays, listeners, compact live activity,
+    /// or other behavior outside the expanded Island. Settings then separates
+    /// Enable from Show in Island.
+    var runsOutsideExpandedIsland: Bool { get }
 
     /// True when compact wings should slide out beside a hardware notch.
     var showsCompactLiveActivity: Bool { get }
@@ -37,6 +41,7 @@ public protocol MorganizerModule: AnyObject, ObservableObject {
 public extension MorganizerModule {
     var showsCompactLiveActivity: Bool { false }
     var compactLiveActivityRank: Int { 0 }
+    var runsOutsideExpandedIsland: Bool { false }
 
     var changePublisher: AnyPublisher<Void, Never> {
         objectWillChange

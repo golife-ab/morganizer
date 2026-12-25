@@ -9,6 +9,7 @@ public final class ClipboardModule: MorganizerModule {
     public let title = "Clipboard"
     public let systemImage = "doc.on.doc"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
 
     @Published private(set) var entries: [ClipboardEntry] = []
     @Published public var searchQuery = ""

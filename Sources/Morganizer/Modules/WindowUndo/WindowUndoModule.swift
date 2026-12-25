@@ -7,6 +7,7 @@ public final class WindowUndoModule: MorganizerModule {
     public let title = "Undo"
     public let systemImage = "macwindow"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
 
     @Published private(set) var entries: [ClosedWindowEntry] = []
     @Published private(set) var isAccessibilityTrusted = false

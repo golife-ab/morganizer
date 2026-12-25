@@ -293,6 +293,16 @@ public final class IslandController {
                 self.viewModel.collapse()
                 return nil
             }
+            if self.viewModel.expanded,
+               event.keyCode == IslandTabSelection.leftArrowKeyCode
+                || event.keyCode == IslandTabSelection.rightArrowKeyCode {
+                if self.islandHasTextInputFocus() {
+                    return event
+                }
+                let offset = event.keyCode == IslandTabSelection.leftArrowKeyCode ? -1 : 1
+                self.selectAdjacentIslandModule(offset: offset)
+                return nil
+            }
             return event
         }
 
@@ -374,6 +384,23 @@ public final class IslandController {
         if !panel.frame.contains(screenPoint) {
             viewModel.pointerDownOutside()
         }
+    }
+
+    private func selectAdjacentIslandModule(offset: Int) {
+        viewModel.selectedModuleID = IslandTabSelection.adjacent(
+            current: viewModel.selectedModuleID,
+            visibleIDs: registry.islandModules().map(\.id),
+            offset: offset
+        )
+    }
+
+    private func islandHasTextInputFocus() -> Bool {
+        guard let responder = panel?.firstResponder else { return false }
+        if responder is NSTextView { return true }
+        if let field = responder as? NSTextField, field.currentEditor() != nil {
+            return true
+        }
+        return false
     }
 }
 
