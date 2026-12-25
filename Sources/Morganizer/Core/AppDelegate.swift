@@ -18,6 +18,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         configureMenuBar()
         configureHotkey()
         registry.register(MediaModule())
+        registry.register(NotesModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
     }
