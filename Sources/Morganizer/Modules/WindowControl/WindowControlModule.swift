@@ -7,6 +7,7 @@ public final class WindowControlModule: MorganizerModule {
     public let title = "Windows"
     public let systemImage = "macwindow.on.rectangle"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
 
     @Published private(set) var isAccessibilityTrusted = false
     @Published private(set) var shortcuts = WindowControlShortcutSet.defaults

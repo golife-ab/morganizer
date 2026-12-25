@@ -7,6 +7,7 @@ public final class FocusModule: MorganizerModule {
     public let title = "Focus"
     public let systemImage = "timer"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
     public var showsCompactLiveActivity: Bool { phase == .running }
     public var compactLiveActivityRank: Int { 30 }
 

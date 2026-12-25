@@ -6,6 +6,7 @@ public final class HUDModule: MorganizerModule {
     public let title = "HUD"
     public let systemImage = "slider.horizontal.3"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
     public var showsCompactLiveActivity: Bool { overlayActive }
     public var compactLiveActivityRank: Int { 40 }
 

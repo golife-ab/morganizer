@@ -1,13 +1,18 @@
 import Combine
 import Foundation
 
-/// Persists app-level preferences and per-module enabled flags in UserDefaults.
+/// Persists app-level preferences and per-module enabled / Island visibility flags in UserDefaults.
 public final class SettingsStore: ObservableObject {
     public static let shared = SettingsStore()
 
     public struct ModuleEnabledChange: Equatable {
         public let id: String
         public let enabled: Bool
+    }
+
+    public struct ModuleIslandVisibilityChange: Equatable {
+        public let id: String
+        public let shown: Bool
     }
 
     private let defaults: UserDefaults
@@ -20,6 +25,7 @@ public final class SettingsStore: ObservableObject {
     }
 
     let moduleEnabledChanged = PassthroughSubject<ModuleEnabledChange, Never>()
+    let moduleIslandVisibilityChanged = PassthroughSubject<ModuleIslandVisibilityChange, Never>()
 
     @Published public var launchAtLogin: Bool {
         didSet { defaults.set(launchAtLogin, forKey: Self.storageKey(Key.launchAtLogin)) }
@@ -72,8 +78,35 @@ public final class SettingsStore: ObservableObject {
         objectWillChange.send()
     }
 
+    /// Stored Show in Island preference. Missing keys default to true so existing
+    /// installs keep currently enabled modules visible in the Island.
+    public func preferredShowInIsland(id: String) -> Bool {
+        let key = moduleShowInIslandKey(id)
+        if defaults.object(forKey: key) == nil { return true }
+        return defaults.bool(forKey: key)
+    }
+
+    /// Effective Island tab visibility: the module must be enabled, then the
+    /// stored Show in Island preference applies.
+    public func isModuleShownInIsland(id: String) -> Bool {
+        isModuleEnabled(id: id) && preferredShowInIsland(id: id)
+    }
+
+    public func setModuleShownInIsland(id: String, shown: Bool) {
+        guard isModuleEnabled(id: id) else { return }
+        let previous = preferredShowInIsland(id: id)
+        guard previous != shown else { return }
+        defaults.set(shown, forKey: moduleShowInIslandKey(id))
+        moduleIslandVisibilityChanged.send(ModuleIslandVisibilityChange(id: id, shown: shown))
+        objectWillChange.send()
+    }
+
     public func moduleEnabledKey(_ id: String) -> String {
         Self.storageKey("module.\(id).enabled")
+    }
+
+    public func moduleShowInIslandKey(_ id: String) -> String {
+        Self.storageKey("module.\(id).showInIsland")
     }
 
     private static func storageKey(_ key: String) -> String {

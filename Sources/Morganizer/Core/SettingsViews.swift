@@ -98,17 +98,42 @@ private struct ModuleSettingsTab: View {
     var body: some View {
         Form {
             Section(module.title) {
-                Toggle("Show in island", isOn: moduleEnabledBinding)
+                if module.runsOutsideExpandedIsland {
+                    Toggle("Enable", isOn: moduleEnabledBinding)
+                    Toggle("Show in island", isOn: showInIslandBinding)
+                        .disabled(!moduleIsEnabled)
+                    if !moduleIsEnabled {
+                        Text("Enable this module to show it in the island.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Toggle("Show in island", isOn: moduleEnabledBinding)
+                }
                 module.settingsContentErased()
             }
         }
         .formStyle(.grouped)
     }
 
+    private var moduleIsEnabled: Bool {
+        settings.isModuleEnabled(id: module.id)
+    }
+
     private var moduleEnabledBinding: Binding<Bool> {
         Binding(
             get: { settings.isModuleEnabled(id: module.id) },
             set: { settings.setModuleEnabled(id: module.id, enabled: $0) }
+        )
+    }
+
+    private var showInIslandBinding: Binding<Bool> {
+        Binding(
+            get: {
+                guard moduleIsEnabled else { return false }
+                return settings.preferredShowInIsland(id: module.id)
+            },
+            set: { settings.setModuleShownInIsland(id: module.id, shown: $0) }
         )
     }
 }

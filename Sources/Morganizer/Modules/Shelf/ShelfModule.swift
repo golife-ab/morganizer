@@ -7,6 +7,7 @@ public final class ShelfModule: MorganizerModule {
     public let title = "Shelf"
     public let systemImage = "tray.and.arrow.down"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
     @Published private(set) var items: [ShelfItem] = []
     @Published var isDropTargeted = false
     public var showsCompactLiveActivity: Bool { isDropTargeted }

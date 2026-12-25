@@ -6,6 +6,7 @@ public final class SystemModule: MorganizerModule {
     public let title = "System"
     public let systemImage = "gauge.with.dots.needle.67percent"
     @Published public var isEnabled = true
+    public var runsOutsideExpandedIsland: Bool { true }
     public var showsCompactLiveActivity: Bool { preventSleepEnabled || keyboardCleaningActive }
     public var compactLiveActivityRank: Int { 10 }
 
