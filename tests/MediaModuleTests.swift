@@ -21,6 +21,14 @@ private final class MockScriptRunner: AppleScriptRunning, @unchecked Sendable {
     }
 }
 
+private final class MockPlaybackAppRunning: PlaybackAppRunning, @unchecked Sendable {
+    var runningClients: Set<PlaybackClient> = []
+
+    func isRunning(client: PlaybackClient) -> Bool {
+        runningClients.contains(client)
+    }
+}
+
 final class NowPlayingProbeTests: XCTestCase {
     func testParseProbeResultPlaying() {
         let probe = NowPlayingProbe(runner: MockScriptRunner())
@@ -39,11 +47,13 @@ final class NowPlayingProbeTests: XCTestCase {
     }
 
     func testPrefersPlayingClient() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music, .spotify]
         let runner = MockScriptRunner(responses: [
             "Music": "Alpha\tA\tAL\tpaused",
             "Spotify": "Beta\tB\tBL\tplaying"
         ])
-        let probe = NowPlayingProbe(runner: runner)
+        let probe = NowPlayingProbe(runner: runner, appRunning: apps)
         let snapshot = probe.currentSnapshot()
         XCTAssertEqual(snapshot.title, "Beta")
         XCTAssertTrue(snapshot.isPlaying)
@@ -51,16 +61,45 @@ final class NowPlayingProbeTests: XCTestCase {
     }
 
     func testIdleWhenNoPlayers() {
-        let probe = NowPlayingProbe(runner: MockScriptRunner())
+        let probe = NowPlayingProbe(runner: MockScriptRunner(), appRunning: MockPlaybackAppRunning())
         XCTAssertTrue(probe.currentSnapshot().isIdle)
     }
 
-    func testTransportSendsPlayCommand() {
+    func testProbeSkippedWhenAppNotRunning() {
+        let runner = MockScriptRunner(responses: [
+            "Music": "Ghost\tG\tAL\tplaying"
+        ])
+        let probe = NowPlayingProbe(runner: runner, appRunning: MockPlaybackAppRunning())
+        XCTAssertTrue(probe.currentSnapshot().isIdle)
+        XCTAssertTrue(runner.scriptsRun.isEmpty)
+    }
+
+    func testTransportSendsPlayCommandWhenRunning() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music]
         let runner = MockScriptRunner()
-        let probe = NowPlayingProbe(runner: runner)
+        let probe = NowPlayingProbe(runner: runner, appRunning: apps)
         let paused = NowPlayingSnapshot(title: "T", artist: "A", album: "", isPlaying: false, client: .music)
         probe.togglePlayPause(snapshot: paused)
         XCTAssertTrue(runner.scriptsRun.contains { $0.contains("play") && $0.contains("Music") })
+    }
+
+    func testTransportSkippedWhenAppNotRunning() {
+        let runner = MockScriptRunner()
+        let probe = NowPlayingProbe(runner: runner, appRunning: MockPlaybackAppRunning())
+        let paused = NowPlayingSnapshot(title: "T", artist: "A", album: "", isPlaying: false, client: .music)
+        probe.togglePlayPause(snapshot: paused)
+        XCTAssertTrue(runner.scriptsRun.isEmpty)
+    }
+
+    func testAppleScriptDoesNotUseRunningKeyword() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music]
+        let runner = MockScriptRunner(responses: ["Music": "T\tA\tL\tplaying"])
+        let probe = NowPlayingProbe(runner: runner, appRunning: apps)
+        _ = probe.currentSnapshot()
+        XCTAssertFalse(runner.scriptsRun.contains { $0.contains("set running") })
+        XCTAssertFalse(runner.scriptsRun.contains { $0.contains("System Events") })
     }
 }
 
@@ -71,17 +110,27 @@ final class MediaModuleTests: XCTestCase {
         module.start()
         module.stop()
         module.stop()
-        XCTAssertFalse(module.isEnabled == false)
+        XCTAssertTrue(module.isEnabled)
     }
 
     func testRefreshUpdatesPublishedState() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music]
         let runner = MockScriptRunner(responses: [
             "Music": "Live\tBand\tSet\tplaying"
         ])
-        let module = MediaModule(probe: NowPlayingProbe(runner: runner), pollInterval: 10_000)
+        let module = MediaModule(
+            probe: NowPlayingProbe(runner: runner, appRunning: apps),
+            pollInterval: 10_000
+        )
+        let done = expectation(description: "refresh published")
         module.refresh()
-        XCTAssertEqual(module.nowPlaying.title, "Live")
-        XCTAssertTrue(module.nowPlaying.isPlaying)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            XCTAssertEqual(module.nowPlaying.title, "Live")
+            XCTAssertTrue(module.nowPlaying.isPlaying)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
     }
 
     func testConformsToModuleContract() {
@@ -91,6 +140,13 @@ final class MediaModuleTests: XCTestCase {
         _ = module.compactContent()
         _ = module.expandedContent()
         _ = module.settingsContent()
+    }
+}
+
+final class PlaybackClientTests: XCTestCase {
+    func testBundleIdentifiers() {
+        XCTAssertEqual(PlaybackClient.music.bundleIdentifier, "com.apple.Music")
+        XCTAssertEqual(PlaybackClient.spotify.bundleIdentifier, "com.spotify.client")
     }
 }
 
