@@ -6,8 +6,8 @@ public enum NotchLayout {
     public static let nonNotchCompactHeight: CGFloat = 32
     public static let compactMinBodyHeight: CGFloat = 32
     public static let notchWidthFallback: CGFloat = 188
-    public static let idleHoverSlop: CGFloat = 8
-    public static let idleHoverBottomSlop: CGFloat = 6
+    public static let idleHoverSlop: CGFloat = 2
+    public static let idleHoverBottomSlop: CGFloat = 1
 
     public struct ScreenGeometry {
         public let frame: CGRect

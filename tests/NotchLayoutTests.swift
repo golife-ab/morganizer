@@ -95,8 +95,19 @@ final class NotchLayoutTests: XCTestCase {
         let panel = NotchLayout.compactPanelSize(for: geometry, liveActivity: false)
         XCTAssertEqual(visual.width, geometry.notchWidth)
         XCTAssertEqual(visual.height, 37)
-        XCTAssertEqual(panel.width, visual.width + 2 * NotchLayout.idleHoverSlop)
-        XCTAssertEqual(panel.height, visual.height + NotchLayout.idleHoverBottomSlop)
+        XCTAssertEqual(panel.width, visual.width + 4)
+        XCTAssertEqual(panel.height, visual.height + 1)
+    }
+
+    func testIdleHoverFrameHugsNotchAtTopOfScreen() {
+        let screen = notchedGeometry(height: 37)
+        let frame = NotchLayout.frame(
+            for: NotchLayout.compactPanelSize(for: screen), expanded: false, screen: screen
+        )
+        XCTAssertEqual(frame.minX, screen.frame.midX - screen.notchWidth / 2 - 2)
+        XCTAssertEqual(frame.maxX, screen.frame.midX + screen.notchWidth / 2 + 2)
+        XCTAssertEqual(frame.maxY, screen.frame.maxY)
+        XCTAssertEqual(frame.minY, screen.frame.maxY - screen.notchHeight - 1)
     }
 
     func testNotchedLiveActivityUsesTightWingsFlushWithNotchHeight() {

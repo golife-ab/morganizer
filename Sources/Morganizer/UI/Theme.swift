@@ -53,12 +53,12 @@ public enum MorganizerTheme {
 
     // Keep the animated silhouette within the top-anchored panel, even at peak velocity.
     public static let openSpring = Animation.spring(response: 0.39, dampingFraction: 0.92)
-    public static let closeSpring = Animation.spring(response: 0.31, dampingFraction: 0.94)
+    public static let closeSpring = Animation.spring(response: 0.24, dampingFraction: 0.94)
     public static let liveSpring = Animation.spring(response: 0.34, dampingFraction: 0.9)
     public static let spring = openSpring
     public static let panelCollapseDelay: TimeInterval = 0.42
-    public static let hoverEnterDelay: TimeInterval = 0.10
-    public static let hoverExitGrace: TimeInterval = 0.48
+    public static let hoverEnterDelay: TimeInterval = 0.16
+    public static let hoverExitGrace: TimeInterval = 0.15
 
     public static var specularBorder: LinearGradient {
         LinearGradient(
