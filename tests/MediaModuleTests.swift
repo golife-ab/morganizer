@@ -5,6 +5,12 @@ import XCTest
 private final class MockScriptRunner: AppleScriptRunning, @unchecked Sendable {
     var responses: [String: String] = [:]
     private(set) var scriptsRun: [String] = []
+    var cover: (track: String, data: Data)?
+
+    func artwork(source: String) -> (track: String, data: Data)? {
+        scriptsRun.append(source)
+        return cover
+    }
 
     init(responses: [String: String] = [:]) {
         self.responses = responses
@@ -36,6 +42,52 @@ private final class MockPlaybackAppRunning: PlaybackAppRunning, @unchecked Senda
 }
 
 final class NowPlayingProbeTests: XCTestCase {
+    func testStreamingArtworkRequiresValidHTTPSURL() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.streaming]
+        let url = "https://example.com/cover.jpg"
+        let metadata = "Song\tArtist\t\tplaying"
+        let runner = MockScriptRunner(responses: [apps.streamingID: metadata + "\t" + url])
+        let probe = NowPlayingProbe(runner: runner, appRunning: apps)
+        XCTAssertEqual(probe.currentSnapshot().artworkURL?.absoluteString, url)
+        XCTAssertTrue(runner.scriptsRun[0].contains("artwork url of current track"))
+        for invalid in ["", "missing value", "file:///cover", "http://example.com", "https:///bad"] {
+            let snapshot = probe.parseProbeResult(metadata + "\t" + invalid, client: .streaming)
+            XCTAssertNil(snapshot?.artworkURL)
+            XCTAssertEqual(snapshot?.title, "Song")
+        }
+        XCTAssertEqual(probe.parseProbeResult("Song\tA\tB\tstopped\t" + url, client: .streaming), .idle)
+    }
+
+    func testMusicArtworkIsReusedAndCannotReplaceMetadata() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music]
+        let runner = MockScriptRunner(responses: ["Music": "Song\tA\tB\tplaying"])
+        let probe = NowPlayingProbe(runner: runner, appRunning: apps)
+        let missing = probe.currentSnapshot()
+        XCTAssertEqual(missing.title, "Song")
+        XCTAssertNil(missing.artworkData)
+        runner.cover = ("Next\tA\tB", Data([1]))
+        XCTAssertNil(probe.currentSnapshot().artworkData)
+        runner.cover = ("Song\tA\tB", Data([2]))
+        let snapshot = probe.currentSnapshot()
+        XCTAssertEqual(snapshot.artworkData, Data([2]))
+        XCTAssertEqual(snapshot, probe.currentSnapshot(reusing: snapshot))
+        XCTAssertEqual(runner.scriptsRun.filter { $0.contains("raw data of artwork 1 of current track") }.count, 3)
+    }
+
+    func testSnapshotEqualityIncludesArtwork() {
+        let original = NowPlayingSnapshot(title: "Song", artist: "A", album: "", isPlaying: true, client: .streaming)
+        var other = original
+        other.artworkURL = URL(string: "https://example.com/cover")
+        XCTAssertNotEqual(original, other)
+        other.artworkURL = nil
+        other.artworkData = Data([1])
+        XCTAssertNotEqual(original, other)
+        other.artworkData = nil
+        XCTAssertEqual(original, other)
+    }
+
     func testStreamingRequiresPlaybackVocabularyAndValidIdentifier() {
         let dictionary = """
         <property name="current track"/><property name="player state"/>

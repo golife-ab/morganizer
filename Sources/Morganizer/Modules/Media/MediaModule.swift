@@ -11,6 +11,7 @@ public final class MediaModule: MorganizerModule {
     public var compactLiveActivityRank: Int { 30 }
 
     @Published private(set) var nowPlaying = NowPlayingSnapshot.idle
+    @Published private(set) var artwork: NSImage?
     @Published private(set) var outputDevices: [AudioOutputDevice] = []
 
     private let probe: NowPlayingProbe
@@ -20,6 +21,10 @@ public final class MediaModule: MorganizerModule {
     private let workQueue = DispatchQueue(label: "se.golife.morganizer.media.work", qos: .utility)
     private let refreshLock = NSLock()
     private var refreshInFlight = false
+    private var previousProbe = NowPlayingSnapshot.idle // Accessed only on workQueue.
+    private let artworkLoader = ArtworkLoader()
+    private var artworkTask: Task<Void, Never>?
+    private var stopped = false
 
     public init(
         probe: NowPlayingProbe = NowPlayingProbe(),
@@ -33,6 +38,7 @@ public final class MediaModule: MorganizerModule {
 
     public func start() {
         guard pollTimer == nil else { return }
+        stopped = false
         refresh()
         let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
             self?.refresh()
@@ -44,6 +50,10 @@ public final class MediaModule: MorganizerModule {
     public func stop() {
         pollTimer?.invalidate()
         pollTimer = nil
+        stopped = true
+        artworkTask?.cancel()
+        artworkTask = nil
+        artwork = nil
     }
 
     public func compactContent() -> some View {
@@ -69,15 +79,34 @@ public final class MediaModule: MorganizerModule {
 
         workQueue.async { [weak self] in
             guard let self else { return }
-            let snapshot = self.probe.currentSnapshot()
+            let snapshot = self.probe.currentSnapshot(reusing: self.previousProbe)
+            self.previousProbe = snapshot
             let devices = self.audioCatalog.listDevices()
             DispatchQueue.main.async {
-                self.nowPlaying = snapshot
-                self.outputDevices = devices
+                if !self.stopped {
+                    self.updatePlayback(snapshot)
+                    self.outputDevices = devices
+                }
                 self.refreshLock.lock()
                 self.refreshInFlight = false
                 self.refreshLock.unlock()
             }
+        }
+    }
+
+    @MainActor
+    func updatePlayback(_ snapshot: NowPlayingSnapshot) {
+        let previous = nowPlaying
+        if previous != snapshot { nowPlaying = snapshot }
+        if artworkTask != nil, !snapshot.isIdle, previous.artworkURL == snapshot.artworkURL,
+           previous.artworkData == snapshot.artworkData { return }
+        artworkTask?.cancel()
+        artworkTask = nil
+        if artwork != nil { artwork = nil }
+        guard !snapshot.isIdle, snapshot.artworkURL != nil || snapshot.artworkData != nil else { return }
+        artworkTask = Task { [weak self, artworkLoader] in
+            guard let image = await artworkLoader.image(for: snapshot), !Task.isCancelled else { return }
+            self?.artwork = NSImage(cgImage: image, size: .zero)
         }
     }
 
