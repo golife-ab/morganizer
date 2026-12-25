@@ -78,7 +78,8 @@ public final class ClipboardModule: MorganizerModule {
         } else {
             base = entries.filter {
                 $0.text.localizedCaseInsensitiveContains(query) ||
-                    $0.source.name?.localizedCaseInsensitiveContains(query) == true
+                    $0.source.name?.localizedCaseInsensitiveContains(query) == true ||
+                    $0.source.windowTitle?.localizedCaseInsensitiveContains(query) == true
             }
         }
         let pinned = base.filter(\.isPinned).sorted { $0.capturedAt > $1.capturedAt }
@@ -105,7 +106,7 @@ public final class ClipboardModule: MorganizerModule {
                 guard let self,
                       let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
                 else { return }
-                let incoming = ClipboardSource(name: app.localizedName, bundleID: app.bundleIdentifier)
+                let incoming = ClipboardSource.capture(from: app)
                 self.pollPasteboard(source: incoming, outgoing: self.previousSource)
             }
         updateShortcut()
@@ -150,7 +151,12 @@ public final class ClipboardModule: MorganizerModule {
     }
 
     func pollPasteboard() {
-        pollPasteboard(source: currentSource(), outgoing: nil)
+        let source = currentSource()
+        guard pasteboard.changeCount != lastObservedChangeCount else {
+            previousSource = source
+            return
+        }
+        pollPasteboard(source: source, outgoing: nil)
     }
 
     private func pollPasteboard(source: ClipboardSource, outgoing: ClipboardSource?) {
@@ -162,7 +168,8 @@ public final class ClipboardModule: MorganizerModule {
         guard !isExcluded(source), !isExcluded(previousSource),
               let payload = PasteboardContentPolicy.capture(from: pasteboard),
               pasteboard.changeCount == current else { return }
-        append(ClipboardEntry(payload: payload, source: outgoing ?? source))
+        let recorded = (outgoing ?? source).attachingFocusedWindowTitle()
+        append(ClipboardEntry(payload: payload, source: recorded))
     }
 
     private func isExcluded(_ source: ClipboardSource?) -> Bool {
@@ -185,6 +192,11 @@ public final class ClipboardModule: MorganizerModule {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[index].isPinned.toggle()
         sortEntriesForStorage()
+    }
+
+    func deleteEntry(id: UUID) {
+        entries.removeAll { $0.id == id }
+        trimHistory()
     }
 
     @discardableResult

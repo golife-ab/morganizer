@@ -14,6 +14,15 @@ struct ClipboardSelection {
         let index = entries.firstIndex { $0.id == id } ?? 0
         id = entries[min(entries.count - 1, max(0, index + offset))].id
     }
+
+    mutating func selectNeighbor(afterDeleting id: UUID, in entries: [ClipboardEntry]) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else {
+            self.id = entries.first?.id
+            return
+        }
+        let remaining = entries.enumerated().compactMap { $0.offset == index ? nil : $0.element }
+        self.id = remaining.indices.contains(index) ? remaining[index].id : remaining.last?.id
+    }
 }
 
 final class ClipboardSession: ObservableObject {
@@ -21,6 +30,19 @@ final class ClipboardSession: ObservableObject {
         didSet { selection = ClipboardSelection() }
     }
     @Published var selection = ClipboardSelection()
+    @Published var searchFocused = false
+    @Published var searchFocusToken = 0
+
+    func focusSearch() {
+        searchFocused = true
+        searchFocusToken += 1
+    }
+
+    func clearSearchKeepingFocus() {
+        query = ""
+        searchFocused = true
+        searchFocusToken += 1
+    }
 }
 
 final class ClipboardPanel: NSPanel {
@@ -42,9 +64,10 @@ final class ClipboardPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false
         appearance = NSAppearance(named: .darkAqua)
         title = "Clipboard History"
+        isMovableByWindowBackground = false
     }
 
     func toggle(module: ClipboardModule) {
@@ -54,16 +77,26 @@ final class ClipboardPanel: NSPanel {
         target = NSWorkspace.shared.frontmostApplication
         self.module = module
         session.query = ""
+        session.searchFocused = false
+        session.selection = ClipboardSelection()
         let area = screen.visibleFrame
-        let width = min(760, area.width - 32)
-        let height = min(460, area.height - 32)
+        let width = min(460, area.width - 32)
+        let height = min(640, area.height - 32)
         let root = ClipboardHistoryView(module: module, session: session) { [weak self] entry, plain in
             self?.paste(entry, plain: plain)
         }
-        contentView = NSHostingView(rootView: root.frame(width: width, height: height))
+        let hosting = NSHostingView(rootView: root.frame(width: width, height: height))
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        contentView = hosting
         setFrame(NSRect(x: area.midX - width / 2, y: area.midY - height / 2,
                         width: width, height: height), display: true)
         makeKeyAndOrderFront(nil)
+        makeFirstResponder(hosting)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible else { return }
+            self.makeFirstResponder(self.contentView)
+        }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
             self?.dismiss()
@@ -85,15 +118,25 @@ final class ClipboardPanel: NSPanel {
         outsideMonitor = nil
         localMonitor = nil
         target = nil
+        session.searchFocused = false
         orderOut(nil)
         contentView = nil
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if event.type == .keyDown, event.charactersIgnoringModifiers?.lowercased() == "p",
-           event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command {
+           modifiers == .command {
             if let module, let entry = session.selection.selected(in: module.results(for: session.query)) {
                 paste(entry, plain: true)
+            }
+            return true
+        }
+        if event.type == .keyDown,
+           (event.charactersIgnoringModifiers?.lowercased() == "d" && modifiers == .command)
+            || (event.charactersIgnoringModifiers?.lowercased() == "p" && modifiers == [.command, .shift]) {
+            if let module {
+                togglePinSelected(from: module.results(for: session.query), module: module)
             }
             return true
         }
@@ -107,16 +150,63 @@ final class ClipboardPanel: NSPanel {
             return
         }
         let entries = module.results(for: session.query)
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch Int(event.keyCode) {
-        case kVK_Escape: dismiss()
-        case kVK_UpArrow: session.selection.move(-1, in: entries)
-        case kVK_DownArrow: session.selection.move(1, in: entries)
+        case kVK_Escape:
+            handleEscape()
+        case kVK_UpArrow:
+            session.selection.move(-1, in: entries)
+        case kVK_DownArrow:
+            session.selection.move(1, in: entries)
         case kVK_Return, kVK_ANSI_KeypadEnter:
             if let entry = session.selection.selected(in: entries) {
                 paste(entry, plain: event.modifierFlags.contains(.shift))
             }
-        default: super.sendEvent(event)
+        case kVK_ANSI_D where modifiers == .command:
+            togglePinSelected(from: entries, module: module)
+        case kVK_ANSI_P where modifiers == [.command, .shift]:
+            togglePinSelected(from: entries, module: module)
+        case kVK_Delete, kVK_ForwardDelete:
+            if session.searchFocused {
+                super.sendEvent(event)
+            } else if modifiers.isEmpty {
+                deleteSelected(from: entries, module: module)
+            } else {
+                super.sendEvent(event)
+            }
+        default:
+            if shouldFocusSearch(event, modifiers: modifiers) {
+                session.focusSearch()
+            } else {
+                super.sendEvent(event)
+            }
         }
+    }
+
+    private func handleEscape() {
+        if session.searchFocused, !session.query.isEmpty {
+            session.clearSearchKeepingFocus()
+            return
+        }
+        dismiss()
+    }
+
+    private func shouldFocusSearch(_ event: NSEvent, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard !session.searchFocused, modifiers.isEmpty else { return false }
+        let characters = event.charactersIgnoringModifiers?.lowercased()
+        return characters == "s" || characters == "/"
+    }
+
+    private func deleteSelected(from entries: [ClipboardEntry], module: ClipboardModule) {
+        guard let entry = session.selection.selected(in: entries) else { return }
+        session.selection.selectNeighbor(afterDeleting: entry.id, in: entries)
+        module.deleteEntry(id: entry.id)
+    }
+
+    private func togglePinSelected(from entries: [ClipboardEntry], module: ClipboardModule) {
+        guard let entry = session.selection.selected(in: entries) else { return }
+        module.togglePin(id: entry.id)
+        session.selection.id = entry.id
     }
 
     private func paste(_ entry: ClipboardEntry, plain: Bool) {
@@ -140,120 +230,6 @@ final class ClipboardPanel: NSPanel {
                 event.flags = .maskCommand
                 event.postToPid(destination.processIdentifier)
             }
-        }
-    }
-}
-
-private struct ClipboardHistoryView: View {
-    @ObservedObject var module: ClipboardModule
-    @ObservedObject var session: ClipboardSession
-    let paste: (ClipboardEntry, Bool) -> Void
-    @FocusState private var searching: Bool
-
-    var body: some View {
-        let entries = module.results(for: session.query)
-        let selected = session.selection.selected(in: entries)
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                TextField("Search clips, files or apps", text: $session.query)
-                    .textFieldStyle(.plain)
-                    .focused($searching)
-                Text("Clipboard History").font(.callout).foregroundStyle(.secondary)
-            }
-            .font(.title3)
-            .padding(18)
-            Divider()
-            if let selected {
-                HStack(spacing: 0) {
-                    list(entries, selected: selected)
-                    Divider()
-                    preview(selected)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            } else {
-                ContentUnavailableView(
-                    session.query.isEmpty ? "No clips yet" : "No matches",
-                    systemImage: "doc.on.clipboard",
-                    description: Text(session.query.isEmpty ? "Copy text, images or files to get started." : "Try another search.")
-                )
-            }
-            Divider()
-            HStack(spacing: 16) {
-                Text("↑ ↓  Navigate")
-                Text("Esc  Close")
-                Spacer()
-                Button("Plain text  ⇧↩  /  ⌘P") {
-                    if let selected { paste(selected, true) }
-                }
-                .disabled(selected?.payload.plain == nil)
-                Button("Paste  ↩") {
-                    if let selected { paste(selected, false) }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(selected == nil)
-            }
-            .padding(14)
-        }
-        .background(.ultraThinMaterial, in: shape)
-        .morganizerGlass(in: shape)
-        .preferredColorScheme(.dark)
-        .onAppear { searching = true }
-    }
-
-    private func list(_ entries: [ClipboardEntry], selected: ClipboardEntry) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(entries) { entry in
-                        Button {
-                            session.selection.id = entry.id
-                            searching = true
-                        } label: {
-                            HStack(spacing: 10) {
-                                ClipboardIcon(entry: entry)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(String(entry.text.prefix(160))).fontWeight(.medium)
-                                    HStack {
-                                        if let name = entry.source.name { Text(name) }
-                                        Text(entry.capturedAt, style: .time)
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if entry.isPinned { Image(systemName: "pin.fill") }
-                            }
-                            .lineLimit(1)
-                            .padding(10)
-                            .background(selected.id == entry.id ? Color.accentColor.opacity(0.55) : .clear,
-                                        in: RoundedRectangle(cornerRadius: 10))
-                            .morganizerGlassRow(interactive: true)
-                        }
-                        .buttonStyle(.plain)
-                        .id(entry.id)
-                    }
-                }
-                .padding(8)
-            }
-            .onChange(of: selected.id) { _, id in proxy.scrollTo(id) }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder private func preview(_ entry: ClipboardEntry) -> some View {
-        switch entry.payload {
-        case .image:
-            ClipboardImage(entry: entry, maxPixels: 720)
-        default:
-            ScrollView {
-                Text(entry.payload.plain?.label ?? entry.text)
-                    .font(.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .id(entry.id)
         }
     }
 }
