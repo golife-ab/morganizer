@@ -1,4 +1,47 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+struct ClipboardImage: View {
+    let entry: ClipboardEntry
+    let maxPixels: Int
+    @State private var thumbnail: CGImage?
+
+    var body: some View {
+        Group {
+            if let thumbnail {
+                Image(decorative: thumbnail, scale: 2).resizable().scaledToFit()
+            } else {
+                Image(systemName: "photo")
+            }
+        }
+        .task(id: entry.id) {
+            thumbnail = nil
+            let result = await Task.detached(priority: .userInitiated) { [payload = entry.payload, maxPixels] in
+                payload.thumbnail(maxPixels: maxPixels)
+            }.value
+            if !Task.isCancelled { thumbnail = result }
+        }
+    }
+}
+
+struct ClipboardIcon: View {
+    let entry: ClipboardEntry
+
+    var body: some View {
+        Group {
+            switch entry.payload {
+            case .image:
+                ClipboardImage(entry: entry, maxPixels: 64)
+            case let .files(urls):
+                let type = UTType(filenameExtension: urls.first?.pathExtension ?? "") ?? .data
+                Image(nsImage: NSWorkspace.shared.icon(for: type)).resizable().scaledToFit()
+            case let .text(_, rtf, html):
+                Image(systemName: rtf == nil && html == nil ? "text.alignleft" : "doc.richtext")
+            }
+        }
+        .frame(width: 24, height: 24)
+    }
+}
 
 struct ClipboardCompactView: View {
     @ObservedObject var module: ClipboardModule
@@ -67,7 +110,7 @@ struct ClipboardExpandedView: View {
                     Text(module.searchQuery.isEmpty ? "No clips yet" : "No matches")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text(module.searchQuery.isEmpty ? "Copy text to see it here." : "Try another search.")
+                    Text(module.searchQuery.isEmpty ? "Copy text, images or files to see them here." : "Try another search.")
                         .font(.system(size: 12))
                         .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 }
@@ -91,6 +134,7 @@ private struct ClipboardEntryRow: View {
 
     var body: some View {
         HStack(spacing: MorganizerTheme.Spacing.sm) {
+            ClipboardIcon(entry: entry)
             Button {
                 module.copyBack(id: entry.id)
             } label: {
@@ -127,12 +171,18 @@ private struct ClipboardEntryRow: View {
 
 struct ClipboardSettingsView: View {
     @ObservedObject var module: ClipboardModule
+    @State private var bundleID = ""
+
+    private var candidate: String {
+        bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("Clipboard")
                 .font(.headline)
-            Text("Keeps recent text clips. Skips concealed, transient, auto-generated, and password-marked items.")
+            Toggle("Show Clipboard History with ⌘⇧V", isOn: $module.shortcutEnabled)
+            Text("Keeps text, images and files. Skips concealed, transient, auto-generated and password-marked items.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -142,6 +192,24 @@ struct ClipboardSettingsView: View {
             ) {
                 Text("Max history: \(module.maxHistoryCount)")
                     .font(.caption)
+            }
+            Text("Excluded Apps").font(.headline)
+            Text("Ignore copies while these apps are active.").foregroundStyle(.secondary)
+            HStack {
+                TextField("App bundle ID", text: $bundleID)
+                Button("Add") {
+                    module.excludedApps.append(candidate)
+                    bundleID = ""
+                }
+                .disabled(candidate.isEmpty || candidate.contains(where: \.isWhitespace) ||
+                    module.excludedApps.contains { $0.caseInsensitiveCompare(candidate) == .orderedSame })
+            }
+            ForEach(module.excludedApps, id: \.self) { id in
+                HStack {
+                    Text(id).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Button("Remove") { module.excludedApps.removeAll { $0 == id } }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

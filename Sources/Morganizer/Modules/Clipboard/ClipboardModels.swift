@@ -1,17 +1,79 @@
 import AppKit
 import Foundation
+import ImageIO
+
+struct ClipboardSource: Equatable, Codable {
+    let name: String?
+    let bundleID: String?
+
+    static func frontmost() -> Self {
+        let app = NSWorkspace.shared.frontmostApplication
+        return Self(name: app?.localizedName, bundleID: app?.bundleIdentifier)
+    }
+}
+
+public enum ClipboardPayload: Equatable, Codable {
+    case text(String, rtf: Data? = nil, html: Data? = nil)
+    case image(Data, isPNG: Bool)
+    case files([URL])
+
+    var label: String {
+        switch self {
+        case let .text(value, _, _): return value
+        case let .image(_, isPNG): return isPNG ? "PNG image" : "TIFF image"
+        case let .files(urls): return urls.map(\.lastPathComponent).joined(separator: ", ")
+        }
+    }
+
+    var plain: Self? {
+        switch self {
+        case let .text(value, _, _): return .text(value)
+        case .image: return nil
+        case let .files(urls): return .text(urls.map(\.path).joined(separator: "\n"))
+        }
+    }
+
+    var byteCount: Int {
+        switch self {
+        case let .text(value, rtf, html): return value.utf8.count + (rtf?.count ?? 0) + (html?.count ?? 0)
+        case let .image(data, _): return data.count
+        case let .files(urls): return urls.reduce(0) { $0 + $1.absoluteString.utf8.count }
+        }
+    }
+
+    func thumbnail(maxPixels: Int) -> CGImage? {
+        guard case let .image(data, _) = self,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels
+        ] as CFDictionary)
+    }
+}
 
 public struct ClipboardEntry: Identifiable, Equatable, Codable {
     public let id: UUID
-    public var text: String
+    let payload: ClipboardPayload
+    let source: ClipboardSource
+    public var text: String { payload.label }
     public let capturedAt: Date
     public var isPinned: Bool
 
     public init(id: UUID = UUID(), text: String, capturedAt: Date = Date(), isPinned: Bool = false) {
         self.id = id
-        self.text = text
+        payload = .text(text)
+        source = ClipboardSource(name: nil, bundleID: nil)
         self.capturedAt = capturedAt
         self.isPinned = isPinned
+    }
+
+    init(payload: ClipboardPayload, source: ClipboardSource) {
+        id = UUID()
+        self.payload = payload
+        self.source = source
+        capturedAt = Date()
+        isPinned = false
     }
 }
 
@@ -31,14 +93,17 @@ public enum ClipboardHistoryLimits {
     public static let defaultMaxCount = 50
     public static let minimumCount = 5
     public static let maximumCount = 200
+    static let maxItemBytes = 8 * 1024 * 1024
+    static let maxTotalBytes = 64 * 1024 * 1024
 }
 
 public protocol PasteboardReading: AnyObject {
     var changeCount: Int { get }
     var types: [NSPasteboard.PasteboardType]? { get }
     func string(forType type: NSPasteboard.PasteboardType) -> String?
-    func setString(_ string: String, forType type: NSPasteboard.PasteboardType)
-    func clearContents()
+    func data(forType type: NSPasteboard.PasteboardType) -> Data?
+    func fileURLs() -> [URL]
+    func write(_ payload: ClipboardPayload) -> Bool
 }
 
 public enum PasteboardContentPolicy {
@@ -48,11 +113,27 @@ public enum PasteboardContentPolicy {
         return types.contains { skipped.contains($0) || $0.rawValue.localizedCaseInsensitiveContains("password") }
     }
 
-    public static func extractText(from pasteboard: PasteboardReading) -> String? {
-        if let value = pasteboard.string(forType: .string) {
-            return normalized(value)
+    static func capture(from pasteboard: PasteboardReading) -> ClipboardPayload? {
+        guard let types = pasteboard.types, !shouldSkip(types: types) else { return nil }
+        if types.contains(.fileURL) {
+            let files = pasteboard.fileURLs().filter(\.isFileURL)
+            return files.isEmpty ? nil : .files(files)
         }
-        return nil
+        let limit = ClipboardHistoryLimits.maxItemBytes
+        for type in [NSPasteboard.PasteboardType.png, .tiff] where types.contains(type) {
+            if let data = pasteboard.data(forType: type), !data.isEmpty, data.count <= limit {
+                return .image(data, isPNG: type == .png)
+            }
+        }
+        let rtf = types.contains(.rtf) ? pasteboard.data(forType: .rtf) : nil
+        let html = types.contains(.html) ? pasteboard.data(forType: .html) : nil
+        var text = pasteboard.string(forType: .string)
+        if text == nil, let rtf, rtf.count <= limit {
+            text = NSAttributedString(rtf: rtf, documentAttributes: nil)?.string
+        }
+        guard let text, let value = normalized(text), value.utf8.count <= limit else { return nil }
+        let original = ClipboardPayload.text(value, rtf: rtf, html: html)
+        return original.byteCount <= limit ? original : .text(value)
     }
 
     public static func normalized(_ raw: String) -> String? {
@@ -77,12 +158,28 @@ public final class SystemPasteboardReader: PasteboardReading {
         pasteboard.string(forType: type)
     }
 
-    public func setString(_ string: String, forType type: NSPasteboard.PasteboardType) {
-        pasteboard.clearContents()
-        pasteboard.setString(string, forType: type)
+    public func data(forType type: NSPasteboard.PasteboardType) -> Data? {
+        pasteboard.data(forType: type)
     }
 
-    public func clearContents() {
+    public func fileURLs() -> [URL] {
+        pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    public func write(_ payload: ClipboardPayload) -> Bool {
+        let item = NSPasteboardItem()
+        switch payload {
+        case let .text(value, rtf, html):
+            guard item.setString(value, forType: .string) else { return false }
+            if let rtf { item.setData(rtf, forType: .rtf) }
+            if let html { item.setData(html, forType: .html) }
+        case let .image(data, isPNG):
+            guard item.setData(data, forType: isPNG ? .png : .tiff) else { return false }
+        case let .files(urls):
+            pasteboard.clearContents()
+            return pasteboard.writeObjects(urls as [NSURL])
+        }
         pasteboard.clearContents()
+        return pasteboard.writeObjects([item])
     }
 }

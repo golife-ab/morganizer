@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import Foundation
 import SwiftUI
@@ -11,12 +12,20 @@ public final class ClipboardModule: MorganizerModule {
 
     @Published private(set) var entries: [ClipboardEntry] = []
     @Published public var searchQuery = ""
+    @Published var shortcutEnabled: Bool {
+        didSet {
+            defaults.set(shortcutEnabled, forKey: Self.shortcutKey)
+            updateShortcut()
+        }
+    }
+    @Published var excludedApps: [String] {
+        didSet { defaults.set(excludedApps, forKey: Self.exclusionsKey) }
+    }
     @Published public var maxHistoryCount: Int {
         didSet {
             let clamped = Self.clampMaxHistory(maxHistoryCount)
             if clamped != maxHistoryCount {
                 maxHistoryCount = clamped
-                return
             }
             defaults.set(maxHistoryCount, forKey: Self.maxHistoryDefaultsKey)
             trimHistory()
@@ -28,7 +37,14 @@ public final class ClipboardModule: MorganizerModule {
     private var pollTimer: Timer?
     private let pollInterval: TimeInterval
     private var lastObservedChangeCount: Int
+    private let hotkey = GlobalHotkey(signature: 0x4D52_4342) // MRCB
+    private var panel: ClipboardPanel?
+    private var activationObserver: AnyCancellable?
+    private var previousSource: ClipboardSource?
+    var currentSource = ClipboardSource.frontmost
 
+    private static let shortcutKey = "se.golife.morganizer.module.clipboard.shortcut"
+    private static let exclusionsKey = "se.golife.morganizer.module.clipboard.exclusions"
     private static let maxHistoryDefaultsKey = "se.golife.morganizer.module.clipboard.maxHistory"
 
     public init(
@@ -39,6 +55,8 @@ public final class ClipboardModule: MorganizerModule {
         self.pasteboard = pasteboard
         self.defaults = defaults
         self.pollInterval = pollInterval
+        shortcutEnabled = defaults.object(forKey: Self.shortcutKey) as? Bool ?? true
+        excludedApps = defaults.stringArray(forKey: Self.exclusionsKey) ?? []
         lastObservedChangeCount = pasteboard.changeCount
         let stored = defaults.integer(forKey: Self.maxHistoryDefaultsKey)
         if stored > 0 {
@@ -49,12 +67,19 @@ public final class ClipboardModule: MorganizerModule {
     }
 
     public var filteredEntries: [ClipboardEntry] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        results(for: searchQuery)
+    }
+
+    func results(for search: String) -> [ClipboardEntry] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let base: [ClipboardEntry]
         if query.isEmpty {
             base = entries
         } else {
-            base = entries.filter { $0.text.localizedCaseInsensitiveContains(query) }
+            base = entries.filter {
+                $0.text.localizedCaseInsensitiveContains(query) ||
+                    $0.source.name?.localizedCaseInsensitiveContains(query) == true
+            }
         }
         let pinned = base.filter(\.isPinned).sorted { $0.capturedAt > $1.capturedAt }
         let unpinned = base.filter { !$0.isPinned }.sorted { $0.capturedAt > $1.capturedAt }
@@ -73,12 +98,43 @@ public final class ClipboardModule: MorganizerModule {
         }
         RunLoop.main.add(timer, forMode: .common)
         pollTimer = timer
+        previousSource = currentSource()
+        activationObserver = NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] notification in
+                guard let self,
+                      let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                else { return }
+                let incoming = ClipboardSource(name: app.localizedName, bundleID: app.bundleIdentifier)
+                self.pollPasteboard(source: incoming, outgoing: self.previousSource)
+            }
+        updateShortcut()
         pollPasteboard()
     }
 
     public func stop() {
         pollTimer?.invalidate()
         pollTimer = nil
+        activationObserver = nil
+        updateShortcut()
+    }
+
+    private func updateShortcut() {
+        guard shortcutEnabled, pollTimer != nil else {
+            hotkey.unregister()
+            MainActor.assumeIsolated { panel?.dismiss() }
+            panel = nil
+            return
+        }
+        hotkey.onPressed = { [weak self] in
+            guard let self, self.shortcutEnabled, self.pollTimer != nil else { return }
+            self.pollPasteboard()
+            MainActor.assumeIsolated {
+                if self.panel == nil { self.panel = ClipboardPanel() }
+                self.panel?.toggle(module: self)
+            }
+        }
+        hotkey.register(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(cmdKey | shiftKey))
     }
 
     public func compactContent() -> some View {
@@ -94,21 +150,34 @@ public final class ClipboardModule: MorganizerModule {
     }
 
     func pollPasteboard() {
+        pollPasteboard(source: currentSource(), outgoing: nil)
+    }
+
+    private func pollPasteboard(source: ClipboardSource, outgoing: ClipboardSource?) {
+        defer { previousSource = source }
         let current = pasteboard.changeCount
         guard current != lastObservedChangeCount else { return }
         lastObservedChangeCount = current
-        ingestFromPasteboard()
+        // A pending change on activation may still belong to the outgoing app.
+        guard !isExcluded(source), !isExcluded(previousSource),
+              let payload = PasteboardContentPolicy.capture(from: pasteboard),
+              pasteboard.changeCount == current else { return }
+        append(ClipboardEntry(payload: payload, source: outgoing ?? source))
     }
 
-    func ingestFromPasteboard() {
-        guard !PasteboardContentPolicy.shouldSkip(types: pasteboard.types) else { return }
-        guard let text = PasteboardContentPolicy.extractText(from: pasteboard) else { return }
-        appendEntry(text: text)
+    private func isExcluded(_ source: ClipboardSource?) -> Bool {
+        guard let id = source?.bundleID else { return source != nil && !excludedApps.isEmpty }
+        return excludedApps.contains { $0.caseInsensitiveCompare(id) == .orderedSame }
     }
 
     func appendEntry(text: String) {
-        if entries.first?.text == text { return }
-        entries.insert(ClipboardEntry(text: text), at: 0)
+        append(ClipboardEntry(text: text))
+    }
+
+    private func append(_ entry: ClipboardEntry) {
+        guard entry.payload.byteCount <= ClipboardHistoryLimits.maxItemBytes else { return }
+        if let last = entries.first, last.payload == entry.payload, last.source == entry.source { return }
+        entries.insert(entry, at: 0)
         trimHistory()
     }
 
@@ -118,10 +187,13 @@ public final class ClipboardModule: MorganizerModule {
         sortEntriesForStorage()
     }
 
-    func copyBack(id: UUID) {
-        guard let entry = entries.first(where: { $0.id == id }) else { return }
-        pasteboard.setString(entry.text, forType: .string)
+    @discardableResult
+    func copyBack(id: UUID, plain: Bool = false) -> Bool {
+        guard let entry = entries.first(where: { $0.id == id }),
+              let payload = plain ? entry.payload.plain : entry.payload,
+              pasteboard.write(payload) else { return false }
         lastObservedChangeCount = pasteboard.changeCount
+        return true
     }
 
     func clearUnpinnedHistory() {
@@ -133,15 +205,16 @@ public final class ClipboardModule: MorganizerModule {
     }
 
     func trimHistory() {
-        var unpinnedCount = entries.filter { !$0.isPinned }.count
-        guard unpinnedCount > maxHistoryCount else { return }
-        var index = entries.count - 1
-        while index >= 0, unpinnedCount > maxHistoryCount {
-            if !entries[index].isPinned {
-                entries.remove(at: index)
-                unpinnedCount -= 1
-            }
-            index -= 1
+        var remaining = ClipboardHistoryLimits.maxTotalBytes
+        for entry in entries where entry.isPinned { remaining -= entry.payload.byteCount }
+        var count = 0
+        entries.removeAll { entry in
+            guard !entry.isPinned else { return false }
+            let size = entry.payload.byteCount
+            guard count < maxHistoryCount, size <= remaining else { return true }
+            count += 1
+            remaining -= size
+            return false
         }
     }
 

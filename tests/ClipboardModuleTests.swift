@@ -13,15 +13,15 @@ private final class MockPasteboard: PasteboardReading {
         strings[type]
     }
 
-    func setString(_ string: String, forType type: NSPasteboard.PasteboardType) {
-        strings = [type: string]
+    func data(forType type: NSPasteboard.PasteboardType) -> Data? { nil }
+    func fileURLs() -> [URL] { [] }
+
+    func write(_ payload: ClipboardPayload) -> Bool {
+        guard case let .text(string, _, _) = payload else { return false }
+        strings = [.string: string]
         copiedStrings.append(string)
         changeCount += 1
-    }
-
-    func clearContents() {
-        strings.removeAll()
-        changeCount += 1
+        return true
     }
 
     func simulateCopy(text: String, types: [NSPasteboard.PasteboardType] = [.string]) {
@@ -66,6 +66,144 @@ final class PasteboardContentPolicyTests: XCTestCase {
 }
 
 final class ClipboardModuleTests: XCTestCase {
+    func testExcludedAppAndPendingChangeOnSwitchAreSkipped() {
+        let board = MockPasteboard()
+        let suite = "clipboard.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = ClipboardModule(pasteboard: board, defaults: defaults)
+        module.excludedApps = ["test.private"]
+        module.shortcutEnabled = false
+        let restored = ClipboardModule(pasteboard: board, defaults: defaults)
+        XCTAssertFalse(restored.shortcutEnabled)
+        XCTAssertEqual(restored.excludedApps, ["test.private"])
+        restored.currentSource = { ClipboardSource(name: "Private", bundleID: "test.PRIVATE") }
+        board.simulateCopy(text: "hidden")
+        restored.pollPasteboard()
+        board.simulateCopy(text: "pending")
+        restored.currentSource = { ClipboardSource(name: "Editor", bundleID: "test.editor") }
+        restored.pollPasteboard()
+        restored.pollPasteboard()
+        XCTAssertTrue(restored.entries.isEmpty)
+        board.simulateCopy(text: "visible")
+        restored.pollPasteboard()
+        XCTAssertEqual(restored.entries.map(\.text), ["visible"])
+    }
+
+    func testSelectionClampsAndTracksIdentityAcrossUpdates() {
+        var selection = ClipboardSelection()
+        let entries = ["A", "B", "C"].map { ClipboardEntry(text: $0) }
+        XCTAssertEqual(selection.selected(in: entries)?.text, "A")
+        selection.move(-1, in: entries)
+        XCTAssertEqual(selection.id, entries[0].id)
+        selection.move(1, in: entries)
+        XCTAssertEqual(selection.selected(in: [entries[1], entries[0]])?.text, "B")
+        selection.move(1, in: entries)
+        selection.move(1, in: entries)
+        XCTAssertEqual(selection.id, entries[2].id)
+        XCTAssertEqual(selection.selected(in: [entries[0]])?.text, "A")
+        selection.move(-1, in: entries)
+        XCTAssertEqual(selection.id, entries[1].id)
+        selection.move(1, in: [])
+        XCTAssertNil(selection.id)
+        XCTAssertNil(selection.selected(in: []))
+    }
+
+    func testPanelSearchResetsSelectionWithoutChangingNotchSearch() {
+        let module = ClipboardModule(pasteboard: MockPasteboard())
+        module.appendEntry(text: "First note")
+        module.appendEntry(text: "Second note")
+        module.searchQuery = "First"
+        let session = ClipboardSession()
+        session.selection.move(1, in: module.results(for: session.query))
+        session.query = "note"
+        XCTAssertEqual(session.selection.selected(in: module.results(for: session.query))?.text, "Second note")
+        XCTAssertEqual(module.filteredEntries.map(\.text), ["First note"])
+    }
+
+    func testSensitiveTypesBlockRichDataAndFiles() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let reader = SystemPasteboardReader(pasteboard: board)
+        for marker in ClipboardSkippedType.all {
+            board.clearContents()
+            board.setString("file:///tmp/private", forType: .fileURL)
+            board.setData(Data([1]), forType: .png)
+            board.setData(Data(), forType: marker)
+            XCTAssertNil(PasteboardContentPolicy.capture(from: reader))
+        }
+    }
+
+    func testRichTextRoundTripAndSourceSearch() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let reader = SystemPasteboardReader(pasteboard: board)
+        let module = ClipboardModule(pasteboard: reader)
+        let source = ClipboardSource(name: "Document Editor", bundleID: "test.editor")
+        module.currentSource = { source }
+        let original = ClipboardPayload.text("Hello", rtf: Data(#"{\rtf1 Hello}"#.utf8),
+                                             html: Data("<b>Hello</b>".utf8))
+        let before = Date()
+        XCTAssertTrue(reader.write(original))
+        module.pollPasteboard()
+        let entry = try XCTUnwrap(module.entries.first)
+        XCTAssertEqual(entry.payload, original)
+        XCTAssertEqual(entry.source, source)
+        XCTAssertGreaterThanOrEqual(entry.capturedAt, before)
+        XCTAssertEqual(module.results(for: " EDITor "), [entry])
+        XCTAssertEqual(module.results(for: "ell"), [entry])
+        XCTAssertTrue(module.results(for: "other").isEmpty)
+        XCTAssertTrue(module.copyBack(id: entry.id, plain: true))
+        XCTAssertEqual(PasteboardContentPolicy.capture(from: reader), .text("Hello"))
+        module.pollPasteboard()
+        XCTAssertEqual(module.entries, [entry])
+        XCTAssertTrue(module.copyBack(id: entry.id))
+        XCTAssertEqual(PasteboardContentPolicy.capture(from: reader), original)
+    }
+
+    func testFileURLsAndNamesRoundTrip() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let reader = SystemPasteboardReader(pasteboard: board)
+        let module = ClipboardModule(pasteboard: reader)
+        let urls = ["/tmp/First.txt", "/tmp/Last report.pdf"].map { URL(fileURLWithPath: $0) }
+        XCTAssertTrue(reader.write(.files(urls)))
+        module.pollPasteboard()
+        module.searchQuery = "REPORT.PDF"
+        let entry = try XCTUnwrap(module.filteredEntries.first)
+        XCTAssertEqual(entry.payload, .files(urls))
+        XCTAssertTrue(module.copyBack(id: entry.id, plain: true))
+        XCTAssertEqual(reader.string(forType: .string), "/tmp/First.txt\n/tmp/Last report.pdf")
+        XCTAssertTrue(module.copyBack(id: entry.id))
+        XCTAssertEqual(reader.fileURLs(), urls)
+    }
+
+    func testImageFormatsThumbnailSizeAndPlainTextGuard() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let reader = SystemPasteboardReader(pasteboard: board)
+        let module = ClipboardModule(pasteboard: reader)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 8,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        for type in [NSBitmapImageRep.FileType.png, .tiff] {
+            let data = try XCTUnwrap(bitmap.representation(using: type, properties: [:]))
+            let original = ClipboardPayload.image(data, isPNG: type == .png)
+            XCTAssertTrue(reader.write(original))
+            module.pollPasteboard()
+            let entry = try XCTUnwrap(module.entries.first)
+            XCTAssertEqual(entry.payload, original)
+            XCTAssertEqual(entry.payload.thumbnail(maxPixels: 4)?.width, 4)
+            XCTAssertFalse(module.copyBack(id: entry.id, plain: true))
+            XCTAssertTrue(module.copyBack(id: entry.id))
+            XCTAssertEqual(PasteboardContentPolicy.capture(from: reader), original)
+        }
+        let oversized = Data(count: ClipboardHistoryLimits.maxItemBytes + 1)
+        XCTAssertTrue(reader.write(.image(oversized, isPNG: true)))
+        module.pollPasteboard()
+        XCTAssertEqual(module.entries.count, 2)
+    }
+
     func testStartStopLifecycle() {
         let pasteboard = MockPasteboard()
         let module = ClipboardModule(pasteboard: pasteboard, pollInterval: 10_000)
