@@ -4,7 +4,7 @@ struct SettingsRootView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var registry: ModuleRegistry
 
-    static let size = CGSize(width: 600, height: 468)
+    static let size = CGSize(width: 600, height: 540)
     @State private var selection = "general"
 
     var body: some View {
