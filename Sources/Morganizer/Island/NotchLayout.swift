@@ -117,9 +117,11 @@ public enum NotchLayout {
     ) -> NSSize {
         let visual = compactVisualSize(for: screen, liveActivity: liveActivity, chrome: chrome)
         if chrome == .dynamicIsland {
+            // Side and bottom slop only. A top-flush panel keeps the compact capsule
+            // on the same edge after the window jumps to the expanded frame.
             return NSSize(
                 width: visual.width + 2 * dynamicIslandHoverSlop,
-                height: visual.height + 2 * dynamicIslandHoverSlop
+                height: visual.height + dynamicIslandHoverSlop
             )
         }
         if screen.isNotchedDisplay && !liveActivity {
@@ -151,8 +153,7 @@ public enum NotchLayout {
     ) -> NSRect {
         let x = screen.frame.midX - panelSize.width / 2
         let margin = topMargin(for: chrome)
-        let hoverLift = (chrome == .dynamicIsland && !expanded) ? dynamicIslandHoverSlop : 0
-        let y = screen.frame.maxY - panelSize.height - margin + hoverLift
+        let y = screen.frame.maxY - panelSize.height - margin
         return NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height)
     }
 

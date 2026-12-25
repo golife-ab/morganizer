@@ -64,14 +64,30 @@ final class IslandStyleTests: XCTestCase {
         XCTAssertEqual(visual.width, NotchLayout.dynamicIslandIdleWidth)
         XCTAssertEqual(visual.height, NotchLayout.dynamicIslandHeight)
         XCTAssertEqual(panelSize.width, visual.width + 2 * NotchLayout.dynamicIslandHoverSlop)
-        XCTAssertEqual(panelSize.height, visual.height + 2 * NotchLayout.dynamicIslandHoverSlop)
+        XCTAssertEqual(panelSize.height, visual.height + NotchLayout.dynamicIslandHoverSlop)
         XCTAssertEqual(panel.midX, screen.frame.midX, accuracy: 0.5)
 
-        let visualMaxY = panel.maxY - NotchLayout.dynamicIslandHoverSlop
-        XCTAssertEqual(visualMaxY, screen.frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
+        XCTAssertEqual(panel.maxY, screen.frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(NotchLayout.dynamicIslandTopMargin, 6)
         XCTAssertLessThanOrEqual(NotchLayout.dynamicIslandTopMargin, 8)
-        XCTAssertLessThan(visualMaxY, screen.frame.maxY)
+        XCTAssertLessThan(panel.maxY, screen.frame.maxY)
+    }
+
+    func testDynamicIslandExpandKeepsTheSameTopEdge() {
+        let screen = plainGeometry()
+        let compactVisual = NotchLayout.compactVisualSize(for: screen, liveActivity: false, chrome: .dynamicIsland)
+        let compactPanel = NotchLayout.compactPanelSize(for: screen, liveActivity: false, chrome: .dynamicIsland)
+        let compactFrame = NotchLayout.frame(for: compactPanel, expanded: false, screen: screen, chrome: .dynamicIsland)
+        let expandedSize = NotchLayout.expandedPanelSize(for: screen, chrome: .dynamicIsland)
+        let expandedFrame = NotchLayout.frame(for: expandedSize, expanded: true, screen: screen, chrome: .dynamicIsland)
+
+        XCTAssertEqual(compactFrame.maxY, expandedFrame.maxY, accuracy: 0.5)
+        XCTAssertEqual(compactVisual.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(compactPanel.height, compactVisual.height + NotchLayout.dynamicIslandHoverSlop)
+    }
+
+    func testNotchChromeUsesPureBlackHubBackground() {
+        XCTAssertEqual(MorganizerTheme.ColorToken.hubBackground, Color.black)
     }
 
     func testDynamicIslandLiveActivityWidensCapsule() {

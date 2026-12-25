@@ -39,14 +39,7 @@ struct MediaCompactLiveTrailing: View {
     @ObservedObject var module: MediaModule
 
     var body: some View {
-        if module.nowPlaying.isPlaying {
-            MediaEqualizerBars()
-        } else {
-            Image(systemName: "pause.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.88))
-                .accessibilityLabel("Paused")
-        }
+        MediaEqualizerBars()
     }
 }
 
