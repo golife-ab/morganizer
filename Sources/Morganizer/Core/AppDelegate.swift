@@ -27,6 +27,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(FocusModule())
         registry.register(HUDModule())
         registry.register(ShelfModule())
+        registry.register(WindowUndoModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
     }

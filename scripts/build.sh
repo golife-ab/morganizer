@@ -29,6 +29,7 @@ FRAMEWORKS=(
   -framework AudioToolbox
   -framework IOKit
   -framework Quartz
+  -framework ApplicationServices
 )
 
 swiftc \
