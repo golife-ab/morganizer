@@ -4,10 +4,11 @@ struct WindowControlCompactView: View {
     @ObservedObject var module: WindowControlModule
 
     var body: some View {
-        Text("Windows")
+        Text(module.shortcuts.compactLabel)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.white)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 }
 
@@ -19,9 +20,9 @@ struct WindowControlExpandedView: View {
             Text("Window shortcuts")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
-            shortcutRow("Move to next display", WindowControlShortcut.moveDisplay)
-            shortcutRow("Force 16:9", WindowControlShortcut.sixteenNine)
-            shortcutRow("Center on display", WindowControlShortcut.center)
+            ForEach(WindowControlAction.allCases, id: \.self) { action in
+                shortcutRow(action.overviewTitle, module.shortcut(for: action).displayString)
+            }
             if !module.isAccessibilityTrusted {
                 permissionBanner
             }
@@ -66,26 +67,22 @@ struct WindowControlExpandedView: View {
 
 struct WindowControlSettingsView: View {
     @ObservedObject var module: WindowControlModule
+    @State private var messages: [WindowControlAction: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("Windows")
                 .font(.headline)
-            Text("Global shortcuts act on the focused window of the frontmost app. Moving, 16:9 resizing, and centering need Accessibility access.")
+            Text("Global shortcuts act on the focused window of the frontmost app. Click a shortcut to record a new combination. Moving, 16:9 resizing, and centering need Accessibility access.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            LabeledContent("Move to next display") {
-                Text(WindowControlShortcut.moveDisplay)
-                    .fontWeight(.medium)
+            ForEach(WindowControlAction.allCases, id: \.self) { action in
+                recorderRow(action)
             }
-            LabeledContent("Force 16:9") {
-                Text(WindowControlShortcut.sixteenNine)
-                    .fontWeight(.medium)
-            }
-            LabeledContent("Center on display") {
-                Text(WindowControlShortcut.center)
-                    .fontWeight(.medium)
+            Button("Reset to Defaults") {
+                module.resetShortcutsToDefaults()
+                messages = [:]
             }
             if !module.isAccessibilityTrusted {
                 Text("Accessibility access is currently off.")
@@ -98,5 +95,35 @@ struct WindowControlSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { module.refreshAccessibilityStatus() }
+    }
+
+    private func recorderRow(_ action: WindowControlAction) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(action.settingsTitle) {
+                ShortcutRecorder(
+                    shortcut: module.shortcut(for: action),
+                    onRecordingChanged: { recording in
+                        if recording {
+                            messages[action] = nil
+                            module.beginShortcutRecording()
+                        } else {
+                            module.endShortcutRecording()
+                        }
+                    },
+                    onRejected: { message in
+                        messages[action] = message
+                    },
+                    onCommit: { candidate in
+                        messages[action] = module.applyShortcut(candidate, for: action)
+                    }
+                )
+            }
+            if let message = messages[action] ?? module.registrationFailureMessage(for: action) {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

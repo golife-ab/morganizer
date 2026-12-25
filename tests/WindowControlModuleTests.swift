@@ -350,11 +350,25 @@ private final class MockWindowControlSystem: WindowControlSystemBridging {
 
 private final class MockWindowControlHotkey: WindowControlHotkeyRegistering {
     var onAction: ((WindowControlAction) -> Void)?
+    var failures: Set<WindowControlAction> = []
+    var failNextActions: Set<WindowControlAction> = []
     private(set) var registerCount = 0
     private(set) var unregisterCount = 0
+    private(set) var lastRegistered: WindowControlShortcutSet?
+    private(set) var registeredHistory: [WindowControlShortcutSet] = []
 
-    func register() {
+    @discardableResult
+    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
         registerCount += 1
+        lastRegistered = shortcuts
+        registeredHistory.append(shortcuts)
+        if !failNextActions.isEmpty {
+            let failed = failNextActions
+            failNextActions = []
+            failures = failed
+            return failed
+        }
+        return failures
     }
 
     func unregister() {
@@ -366,11 +380,19 @@ private final class MockWindowControlHotkey: WindowControlHotkeyRegistering {
     }
 }
 
+private func makeIsolatedDefaults() -> (UserDefaults, String) {
+    let suite = "window-control.\(UUID().uuidString)"
+    return (UserDefaults(suiteName: suite)!, suite)
+}
+
 final class WindowControlModuleTests: XCTestCase {
     func testConformsToModuleContract() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
         let module = WindowControlModule(
             system: MockWindowControlSystem(),
-            hotkey: MockWindowControlHotkey()
+            hotkey: MockWindowControlHotkey(),
+            defaults: defaults
         )
         XCTAssertEqual(module.id, "window-control")
         XCTAssertEqual(module.title, "Windows")
@@ -383,11 +405,14 @@ final class WindowControlModuleTests: XCTestCase {
     func testStartStopRegistersHotkeysWithoutAccessibility() {
         let system = MockWindowControlSystem()
         let hotkey = MockWindowControlHotkey()
-        let module = WindowControlModule(system: system, hotkey: hotkey)
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(system: system, hotkey: hotkey, defaults: defaults)
 
         module.start()
         module.start()
         XCTAssertEqual(hotkey.registerCount, 1)
+        XCTAssertEqual(hotkey.lastRegistered, .defaults)
         XCTAssertFalse(module.isAccessibilityTrusted)
 
         module.stop()
@@ -399,7 +424,9 @@ final class WindowControlModuleTests: XCTestCase {
         let system = MockWindowControlSystem()
         system.focusedAXFrame = CGRect(x: 100, y: 200, width: 400, height: 300)
         let hotkey = MockWindowControlHotkey()
-        let module = WindowControlModule(system: system, hotkey: hotkey)
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(system: system, hotkey: hotkey, defaults: defaults)
         module.start()
 
         hotkey.press(.center)
@@ -413,7 +440,9 @@ final class WindowControlModuleTests: XCTestCase {
         let appKit = CGRect(x: 144, y: 87.5, width: 400, height: 300)
         system.focusedAXFrame = WindowControlGeometry.axFrame(fromAppKit: appKit, primaryMaxY: 900)
         let hotkey = MockWindowControlHotkey()
-        let module = WindowControlModule(system: system, hotkey: hotkey)
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(system: system, hotkey: hotkey, defaults: defaults)
         module.start()
 
         hotkey.press(.moveToNextDisplay)
@@ -434,7 +463,9 @@ final class WindowControlModuleTests: XCTestCase {
         let appKit = CGRect(x: 100, y: 80, width: 400, height: 300)
         system.focusedAXFrame = WindowControlGeometry.axFrame(fromAppKit: appKit, primaryMaxY: 900)
         let hotkey = MockWindowControlHotkey()
-        let module = WindowControlModule(system: system, hotkey: hotkey)
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(system: system, hotkey: hotkey, defaults: defaults)
         module.start()
 
         hotkey.press(.forceSixteenNine)
@@ -466,7 +497,13 @@ final class WindowControlModuleTests: XCTestCase {
             fromAppKit: CGRect(x: 80, y: 60, width: 400, height: 300),
             primaryMaxY: 900
         )
-        let module = WindowControlModule(system: system, hotkey: MockWindowControlHotkey())
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(
+            system: system,
+            hotkey: MockWindowControlHotkey(),
+            defaults: defaults
+        )
         module.start()
         module.perform(.moveToNextDisplay)
         XCTAssertTrue(system.appliedAXFrames.isEmpty)
@@ -475,7 +512,13 @@ final class WindowControlModuleTests: XCTestCase {
 
     func testPermissionBannerActionsStayOnMock() {
         let system = MockWindowControlSystem()
-        let module = WindowControlModule(system: system, hotkey: MockWindowControlHotkey())
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let module = WindowControlModule(
+            system: system,
+            hotkey: MockWindowControlHotkey(),
+            defaults: defaults
+        )
         module.refreshAccessibilityStatus()
         XCTAssertFalse(module.isAccessibilityTrusted)
         module.openAccessibilitySettings()

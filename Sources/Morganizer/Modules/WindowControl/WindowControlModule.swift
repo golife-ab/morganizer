@@ -9,18 +9,25 @@ public final class WindowControlModule: MorganizerModule {
     @Published public var isEnabled = true
 
     @Published private(set) var isAccessibilityTrusted = false
+    @Published private(set) var shortcuts = WindowControlShortcutSet.defaults
+    @Published private(set) var registrationFailures: Set<WindowControlAction> = []
 
     private let system: WindowControlSystemBridging
     private let hotkey: WindowControlHotkeyRegistering
+    private let store: WindowControlShortcutStore
     private var isRunning = false
+    private var isRecordingShortcut = false
     private var trustPollTimer: Timer?
 
     public init(
         system: WindowControlSystemBridging = SystemWindowControlBridge(),
-        hotkey: WindowControlHotkeyRegistering = WindowControlCarbonHotkey()
+        hotkey: WindowControlHotkeyRegistering = WindowControlCarbonHotkey(),
+        defaults: UserDefaults = .standard
     ) {
         self.system = system
         self.hotkey = hotkey
+        store = WindowControlShortcutStore(defaults: defaults)
+        shortcuts = store.load()
         hotkey.onAction = { [weak self] action in
             self?.perform(action)
         }
@@ -30,13 +37,15 @@ public final class WindowControlModule: MorganizerModule {
         guard !isRunning else { return }
         isRunning = true
         refreshAccessibilityStatus()
-        hotkey.register()
+        registerHotkeysIfNeeded()
         startTrustPoll()
     }
 
     public func stop() {
         isRunning = false
+        isRecordingShortcut = false
         hotkey.unregister()
+        registrationFailures = []
         trustPollTimer?.invalidate()
         trustPollTimer = nil
     }
@@ -60,6 +69,67 @@ public final class WindowControlModule: MorganizerModule {
     func openAccessibilitySettings() {
         system.openAccessibilitySettings()
         refreshAccessibilityStatus()
+    }
+
+    func shortcut(for action: WindowControlAction) -> KeyboardShortcut {
+        shortcuts[action]
+    }
+
+    func registrationFailureMessage(for action: WindowControlAction) -> String? {
+        guard registrationFailures.contains(action) else { return nil }
+        return "Could not register this shortcut. It may already be in use."
+    }
+
+    func beginShortcutRecording() {
+        isRecordingShortcut = true
+        if isRunning {
+            hotkey.unregister()
+        }
+    }
+
+    func endShortcutRecording() {
+        guard isRecordingShortcut else { return }
+        isRecordingShortcut = false
+        registerHotkeysIfNeeded()
+    }
+
+    @discardableResult
+    func applyShortcut(_ shortcut: KeyboardShortcut, for action: WindowControlAction) -> String? {
+        if let message = WindowControlShortcutConflict.message(
+            for: shortcut,
+            assigning: action,
+            in: shortcuts
+        ) {
+            return message
+        }
+        if shortcuts[action] == shortcut {
+            return nil
+        }
+
+        var next = shortcuts
+        next[action] = shortcut
+
+        if isRunning && !isRecordingShortcut {
+            let failures = hotkey.register(next)
+            if failures.contains(action) {
+                registrationFailures = hotkey.register(shortcuts)
+                return "Could not register this shortcut. It may already be in use."
+            }
+            registrationFailures = failures
+        }
+
+        shortcuts = next
+        store.save(next)
+        return nil
+    }
+
+    func resetShortcutsToDefaults() {
+        let next = WindowControlShortcutSet.defaults
+        shortcuts = next
+        store.reset()
+        if isRunning && !isRecordingShortcut {
+            registrationFailures = hotkey.register(next)
+        }
     }
 
     func perform(_ action: WindowControlAction) {
@@ -111,6 +181,11 @@ public final class WindowControlModule: MorganizerModule {
                 visibleFrame: visible
             )
         }
+    }
+
+    private func registerHotkeysIfNeeded() {
+        guard isRunning, !isRecordingShortcut else { return }
+        registrationFailures = hotkey.register(shortcuts)
     }
 
     private func startTrustPoll() {

@@ -1,15 +1,10 @@
 import Carbon
 import Foundation
 
-public enum WindowControlAction: Equatable, Sendable {
-    case moveToNextDisplay
-    case forceSixteenNine
-    case center
-}
-
 public protocol WindowControlHotkeyRegistering: AnyObject {
     var onAction: ((WindowControlAction) -> Void)? { get set }
-    func register()
+    @discardableResult
+    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction>
     func unregister()
 }
 
@@ -31,7 +26,8 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
         unregister()
     }
 
-    public func register() {
+    @discardableResult
+    public func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
         unregister()
 
         var eventType = EventTypeSpec(
@@ -71,10 +67,17 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
             &eventHandler
         )
 
-        let modifiers = UInt32(controlKey | optionKey)
-        registerHotKey(id: Self.moveID, keyCode: UInt32(kVK_ANSI_M), modifiers: modifiers)
-        registerHotKey(id: Self.sixteenNineID, keyCode: UInt32(kVK_ANSI_F), modifiers: modifiers)
-        registerHotKey(id: Self.centerID, keyCode: UInt32(kVK_ANSI_C), modifiers: modifiers)
+        var failures: Set<WindowControlAction> = []
+        if !registerHotKey(id: Self.moveID, shortcut: shortcuts.moveToNextDisplay) {
+            failures.insert(.moveToNextDisplay)
+        }
+        if !registerHotKey(id: Self.sixteenNineID, shortcut: shortcuts.forceSixteenNine) {
+            failures.insert(.forceSixteenNine)
+        }
+        if !registerHotKey(id: Self.centerID, shortcut: shortcuts.center) {
+            failures.insert(.center)
+        }
+        return failures
     }
 
     public func unregister() {
@@ -97,12 +100,20 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
         }
     }
 
-    private func registerHotKey(id: UInt32, keyCode: UInt32, modifiers: UInt32) {
+    public static func hotKeyID(for action: WindowControlAction) -> UInt32 {
+        switch action {
+        case .moveToNextDisplay: return moveID
+        case .forceSixteenNine: return sixteenNineID
+        case .center: return centerID
+        }
+    }
+
+    private func registerHotKey(id: UInt32, shortcut: KeyboardShortcut) -> Bool {
         var hotKeyRef: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: id)
         let status = RegisterEventHotKey(
-            keyCode,
-            modifiers,
+            shortcut.keyCode,
+            shortcut.modifiers,
             hotKeyID,
             GetApplicationEventTarget(),
             0,
@@ -110,12 +121,14 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
         )
         if status == noErr, let hotKeyRef {
             hotKeyRefs.append(hotKeyRef)
+            return true
         }
+        return false
     }
 }
 
 public enum WindowControlShortcut {
-    public static let moveDisplay = "⌃⌥M"
-    public static let sixteenNine = "⌃⌥F"
-    public static let center = "⌃⌥C"
+    public static var moveDisplay: String { WindowControlShortcutSet.defaults.moveToNextDisplay.displayString }
+    public static var sixteenNine: String { WindowControlShortcutSet.defaults.forceSixteenNine.displayString }
+    public static var center: String { WindowControlShortcutSet.defaults.center.displayString }
 }
