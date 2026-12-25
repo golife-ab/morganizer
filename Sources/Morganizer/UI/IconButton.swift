@@ -1,0 +1,29 @@
+import SwiftUI
+
+public struct IconButton: View {
+    let systemImage: String
+    let accessibilityLabel: String
+    let action: () -> Void
+    @State private var isHovering = false
+
+    public init(systemImage: String, accessibilityLabel: String, action: @escaping () -> Void) {
+        self.systemImage = systemImage
+        self.accessibilityLabel = accessibilityLabel
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: MorganizerTheme.Size.iconButton, height: MorganizerTheme.Size.iconButton)
+                .background(
+                    RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
+                        .fill(isHovering ? MorganizerTheme.ColorToken.tabSelected : .clear)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
