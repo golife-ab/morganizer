@@ -46,14 +46,14 @@ struct SystemCompactLiveTrailing: View {
 struct SystemExpandedView: View {
     @ObservedObject var module: SystemModule
 
-    private var showsStatus: Bool {
-        module.keyboardCleaningActive || module.accessibilityNeeded || module.keyboardLockFailed
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: showsStatus ? 6 : 10) {
-            gaugeRow
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: MorganizerTheme.Spacing.md) {
+                gaugeRow
+                    .frame(width: 228)
+                SystemProcessSection(module: module)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             toggleRow
             if module.keyboardCleaningActive {
                 keyboardUnlockRow
@@ -66,10 +66,12 @@ struct SystemExpandedView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { module.setProcessInspectionVisible(true) }
+        .onDisappear { module.setProcessInspectionVisible(false) }
     }
 
     private var gaugeRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.md) {
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
             SystemRingGauge(
                 title: "CPU",
                 color: .mint,
@@ -207,7 +209,7 @@ struct SystemSettingsView: View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("System")
                 .font(.headline)
-            Text("Live CPU, memory, and disk gauges. Prevent Sleep keeps the display awake. Keyboard Cleaning ignores keys for a short countdown and always offers click or hold to unlock. Keyboard Cleaning needs Accessibility access.")
+            Text("Live CPU, memory, and disk gauges, plus the processes using the most memory or CPU. Quit asks an app to close; Force Quit needs a confirmation. Prevent Sleep keeps the display awake. Keyboard Cleaning ignores keys for a short countdown and always offers click or hold to unlock. Keyboard Cleaning needs Accessibility access.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             AccessibilitySettingsStatusView()
@@ -226,19 +228,19 @@ private struct SystemRingGauge: View {
     var body: some View {
         ZStack {
             Circle()
-                .strokeBorder(color.opacity(0.16), lineWidth: 7)
+                .strokeBorder(color.opacity(0.16), lineWidth: 6)
             Circle()
-                .inset(by: 3.5)
+                .inset(by: 3)
                 .trim(from: 0, to: fraction)
                 .stroke(
                     color.gradient,
-                    style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 6, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
                 .animation(.easeInOut(duration: 0.45), value: fraction)
             VStack(spacing: 2) {
                 Text(percentText)
-                    .font(.system(size: 23, weight: .semibold, design: .rounded))
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .monospacedDigit()
                 Text(title.uppercased())
@@ -251,7 +253,7 @@ private struct SystemRingGauge: View {
             .padding(.horizontal, 10)
         }
         .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 88, maxHeight: 88)
+        .frame(maxWidth: 68, maxHeight: 68)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
