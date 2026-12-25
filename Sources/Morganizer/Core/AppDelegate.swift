@@ -52,7 +52,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func configureMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "Morganizer")
+            button.image = MenuBarIcon.image()
         }
         updateMenuBarVisibility()
         rebuildMenu()
