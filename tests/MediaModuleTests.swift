@@ -1,0 +1,111 @@
+import SwiftUI
+import XCTest
+@testable import MorganizerLib
+
+private final class MockScriptRunner: AppleScriptRunning, @unchecked Sendable {
+    var responses: [String: String] = [:]
+    private(set) var scriptsRun: [String] = []
+
+    init(responses: [String: String] = [:]) {
+        self.responses = responses
+    }
+
+    func run(source: String) -> String? {
+        scriptsRun.append(source)
+        for (key, value) in responses {
+            if source.contains(key) {
+                return value
+            }
+        }
+        return "idle"
+    }
+}
+
+final class NowPlayingProbeTests: XCTestCase {
+    func testParseProbeResultPlaying() {
+        let probe = NowPlayingProbe(runner: MockScriptRunner())
+        let snapshot = probe.parseProbeResult("Track\tArtist\tAlbum\tplaying", client: .music)
+        XCTAssertEqual(snapshot?.title, "Track")
+        XCTAssertEqual(snapshot?.artist, "Artist")
+        XCTAssertTrue(snapshot?.isPlaying == true)
+        XCTAssertEqual(snapshot?.client, .music)
+    }
+
+    func testParseProbeResultPaused() {
+        let probe = NowPlayingProbe(runner: MockScriptRunner())
+        let snapshot = probe.parseProbeResult("Song\tSinger\tLP\tpaused", client: .spotify)
+        XCTAssertEqual(snapshot?.isPlaying, false)
+        XCTAssertEqual(snapshot?.client, .spotify)
+    }
+
+    func testPrefersPlayingClient() {
+        let runner = MockScriptRunner(responses: [
+            "Music": "Alpha\tA\tAL\tpaused",
+            "Spotify": "Beta\tB\tBL\tplaying"
+        ])
+        let probe = NowPlayingProbe(runner: runner)
+        let snapshot = probe.currentSnapshot()
+        XCTAssertEqual(snapshot.title, "Beta")
+        XCTAssertTrue(snapshot.isPlaying)
+        XCTAssertEqual(snapshot.client, .spotify)
+    }
+
+    func testIdleWhenNoPlayers() {
+        let probe = NowPlayingProbe(runner: MockScriptRunner())
+        XCTAssertTrue(probe.currentSnapshot().isIdle)
+    }
+
+    func testTransportSendsPlayCommand() {
+        let runner = MockScriptRunner()
+        let probe = NowPlayingProbe(runner: runner)
+        let paused = NowPlayingSnapshot(title: "T", artist: "A", album: "", isPlaying: false, client: .music)
+        probe.togglePlayPause(snapshot: paused)
+        XCTAssertTrue(runner.scriptsRun.contains { $0.contains("play") && $0.contains("Music") })
+    }
+}
+
+final class MediaModuleTests: XCTestCase {
+    func testStartStopLifecycle() {
+        let module = MediaModule(pollInterval: 10_000)
+        module.start()
+        module.start()
+        module.stop()
+        module.stop()
+        XCTAssertFalse(module.isEnabled == false)
+    }
+
+    func testRefreshUpdatesPublishedState() {
+        let runner = MockScriptRunner(responses: [
+            "Music": "Live\tBand\tSet\tplaying"
+        ])
+        let module = MediaModule(probe: NowPlayingProbe(runner: runner), pollInterval: 10_000)
+        module.refresh()
+        XCTAssertEqual(module.nowPlaying.title, "Live")
+        XCTAssertTrue(module.nowPlaying.isPlaying)
+    }
+
+    func testConformsToModuleContract() {
+        let module = MediaModule()
+        XCTAssertEqual(module.id, "media")
+        XCTAssertEqual(module.title, "Media")
+        _ = module.compactContent()
+        _ = module.expandedContent()
+        _ = module.settingsContent()
+    }
+}
+
+final class AudioOutputCatalogTests: XCTestCase {
+    func testListDevicesDoesNotCrash() {
+        let devices = AudioOutputCatalog().listDevices()
+        XCTAssertFalse(devices.isEmpty)
+    }
+
+    func testDefaultDeviceAppearsInList() throws {
+        let catalog = AudioOutputCatalog()
+        guard let defaultID = catalog.defaultOutputDeviceID() else {
+            throw XCTSkip("No default output device on this host")
+        }
+        let devices = catalog.listDevices()
+        XCTAssertTrue(devices.contains { $0.id == defaultID && $0.isDefault })
+    }
+}
