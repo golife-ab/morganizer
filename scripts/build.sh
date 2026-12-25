@@ -27,6 +27,7 @@ FRAMEWORKS=(
   -framework Combine
   -framework CoreAudio
   -framework AudioToolbox
+  -framework IOKit
 )
 
 swiftc \
