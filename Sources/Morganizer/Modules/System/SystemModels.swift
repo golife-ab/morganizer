@@ -16,10 +16,8 @@ public struct SystemCPUTickSample: Equatable, Sendable {
 
 public struct SystemMetricsSnapshot: Equatable, Sendable {
     public var cpuFraction: Double
-    public var memoryFraction: Double
+    public var memoryFraction: Double?
     public var diskFraction: Double
-    public var memoryUsedBytes: UInt64
-    public var memoryTotalBytes: UInt64
     public var diskUsedBytes: UInt64
     public var diskTotalBytes: UInt64
     public var processorCount: Int
@@ -27,20 +25,16 @@ public struct SystemMetricsSnapshot: Equatable, Sendable {
 
     public init(
         cpuFraction: Double,
-        memoryFraction: Double,
+        memoryFraction: Double?,
         diskFraction: Double,
-        memoryUsedBytes: UInt64,
-        memoryTotalBytes: UInt64,
         diskUsedBytes: UInt64,
         diskTotalBytes: UInt64,
         processorCount: Int,
         cpuReady: Bool
     ) {
         self.cpuFraction = cpuFraction.clamped01
-        self.memoryFraction = memoryFraction.clamped01
+        self.memoryFraction = memoryFraction?.clamped01
         self.diskFraction = diskFraction.clamped01
-        self.memoryUsedBytes = memoryUsedBytes
-        self.memoryTotalBytes = memoryTotalBytes
         self.diskUsedBytes = diskUsedBytes
         self.diskTotalBytes = diskTotalBytes
         self.processorCount = processorCount
@@ -49,10 +43,8 @@ public struct SystemMetricsSnapshot: Equatable, Sendable {
 
     public static let idle = SystemMetricsSnapshot(
         cpuFraction: 0,
-        memoryFraction: 0,
+        memoryFraction: nil,
         diskFraction: 0,
-        memoryUsedBytes: 0,
-        memoryTotalBytes: 0,
         diskUsedBytes: 0,
         diskTotalBytes: 0,
         processorCount: 0,
@@ -60,7 +52,8 @@ public struct SystemMetricsSnapshot: Equatable, Sendable {
     )
 
     public var cpuPercent: Int { SystemMetricsFormatting.percent(cpuFraction) }
-    public var memoryPercent: Int { SystemMetricsFormatting.percent(memoryFraction) }
+    public var memoryPercent: Int? { memoryFraction.map(SystemMetricsFormatting.percent) }
+    public var memoryPercentText: String { memoryPercent.map { "\($0)%" } ?? "—" }
     public var diskPercent: Int { SystemMetricsFormatting.percent(diskFraction) }
 }
 
@@ -87,21 +80,9 @@ public enum SystemCPUMath {
 }
 
 public enum SystemMemoryMath {
-    public static func usedBytes(
-        internalPages: UInt64,
-        purgeablePages: UInt64,
-        wiredPages: UInt64,
-        compressorPages: UInt64,
-        pageSize: UInt64
-    ) -> UInt64 {
-        // App memory excludes purgeable pages and file-backed cache.
-        let appPages = internalPages - min(internalPages, purgeablePages)
-        return (appPages + wiredPages + compressorPages) * pageSize
-    }
-
-    public static func usedFraction(usedBytes: UInt64, totalBytes: UInt64) -> Double {
-        guard totalBytes > 0 else { return 0 }
-        return min(1, Double(usedBytes) / Double(totalBytes))
+    public static func pressureFraction(freePercent: Int) -> Double? {
+        guard (0...100).contains(freePercent) else { return nil }
+        return Double(100 - freePercent) / 100
     }
 }
 
