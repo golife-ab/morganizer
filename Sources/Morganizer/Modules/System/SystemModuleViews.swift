@@ -20,6 +20,29 @@ struct SystemCompactView: View {
     }
 }
 
+struct SystemCompactLiveLeading: View {
+    @ObservedObject var module: SystemModule
+
+    var body: some View {
+        Image(systemName: module.keyboardCleaningActive ? "keyboard" : "moon.zzz.fill")
+            .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            .font(.system(size: 12, weight: .semibold))
+            .accessibilityHidden(true)
+    }
+}
+
+struct SystemCompactLiveTrailing: View {
+    @ObservedObject var module: SystemModule
+
+    var body: some View {
+        Text(module.keyboardCleaningActive ? "\(module.keyboardCleaningRemainingSeconds)s" : "Awake")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+}
+
 struct SystemExpandedView: View {
     @ObservedObject var module: SystemModule
 

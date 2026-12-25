@@ -43,6 +43,17 @@ public final class ShelfModule: MorganizerModule {
         ShelfCompactView(module: self)
     }
 
+    public func compactLiveLeading() -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            .accessibilityHidden(true)
+    }
+
+    public func compactLiveTrailing() -> some View {
+        ShelfCompactView(module: self)
+    }
+
     public func expandedContent() -> some View {
         ShelfExpandedView(module: self)
     }

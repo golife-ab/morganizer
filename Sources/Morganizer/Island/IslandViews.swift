@@ -5,22 +5,31 @@ struct IslandRootView: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var registry: ModuleRegistry
     let screenGeometry: NotchLayout.ScreenGeometry
+    let islandStyle: IslandStyle
     let onOpenSettings: () -> Void
     @State private var selectedModuleID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var chrome: IslandChromeStyle {
+        NotchLayout.chromeStyle(setting: islandStyle, screen: screenGeometry)
+    }
+
     private var seamlessIdle: Bool {
-        screenGeometry.isNotchedDisplay && !viewModel.expanded && !viewModel.compactLiveActivity
+        chrome == .notch
+            && screenGeometry.isNotchedDisplay
+            && !viewModel.expanded
+            && !viewModel.compactLiveActivity
     }
 
     private var expandedSize: CGSize {
-        NotchLayout.expandedPanelSize(for: screenGeometry)
+        NotchLayout.expandedPanelSize(for: screenGeometry, chrome: chrome)
     }
 
     private var compactSize: CGSize {
         NotchLayout.compactVisualSize(
             for: screenGeometry,
-            liveActivity: viewModel.compactLiveActivity
+            liveActivity: viewModel.compactLiveActivity,
+            chrome: chrome
         )
     }
 
@@ -30,8 +39,9 @@ struct IslandRootView: View {
 
     var body: some View {
         let size = viewModel.expanded ? expandedSize : compactSize
-        Color.clear.overlay(alignment: .top) {
-            NotchChrome(
+        Color.clear.overlay(alignment: chrome == .dynamicIsland ? .center : .top) {
+            IslandChrome(
+                chrome: chrome,
                 expanded: viewModel.expanded,
                 liveActivity: viewModel.compactLiveActivity,
                 seamlessIdle: seamlessIdle
@@ -42,6 +52,7 @@ struct IslandRootView: View {
                             viewModel: viewModel,
                             registry: registry,
                             screenGeometry: screenGeometry,
+                            chrome: chrome,
                             selectedModuleID: $selectedModuleID,
                             onOpenSettings: onOpenSettings
                         )
@@ -60,6 +71,7 @@ struct IslandRootView: View {
             .frame(width: size.width, height: size.height, alignment: .top)
             .animation(reduceMotion ? nil : expansionAnimation, value: viewModel.expanded)
             .animation(reduceMotion ? nil : MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
+            .animation(reduceMotion ? nil : MorganizerTheme.liveSpring, value: chrome)
         }
         .contentShape(Rectangle())
         .preferredColorScheme(.dark)
@@ -111,68 +123,92 @@ struct IslandRootView: View {
 
     private var compactIsland: some View {
         Group {
-            if screenGeometry.isNotchedDisplay {
-                notchedCompact
+            if viewModel.compactLiveActivity {
+                liveCompact
+            } else if chrome == .notch && screenGeometry.isNotchedDisplay {
+                Color.clear
+            } else if chrome == .dynamicIsland {
+                Color.clear
             } else {
-                plainCompact
+                idleNotchFallback
             }
         }
         .contentShape(Rectangle())
         .onTapGesture { viewModel.compactTapped() }
     }
 
-    private var notchedCompact: some View {
-        let bodyHeight = NotchLayout.compactBodyHeight(for: screenGeometry)
+    private var liveCompact: some View {
+        Group {
+            if chrome == .notch {
+                notchedLiveCompact
+            } else {
+                capsuleLiveCompact
+            }
+        }
+    }
+
+    private var notchedLiveCompact: some View {
+        let bodyHeight = NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome)
+        let gap = screenGeometry.isNotchedDisplay ? screenGeometry.notchWidth : NotchLayout.notchWidthFallback
         return HStack(spacing: 0) {
-            if viewModel.compactLiveActivity {
-                liveWing(alignment: .center) {
-                    Image(systemName: liveModule?.systemImage ?? "circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                }
+            liveWing(alignment: .center, height: bodyHeight) {
+                liveLeading
             }
             Color.clear
-                .frame(width: screenGeometry.notchWidth)
-            if viewModel.compactLiveActivity {
-                liveWing(alignment: .center) {
-                    liveModule?.compactContentErased()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
+                .frame(width: gap)
+            liveWing(alignment: .center, height: bodyHeight) {
+                liveTrailing
             }
         }
         .frame(height: bodyHeight, alignment: .center)
     }
 
+    private var capsuleLiveCompact: some View {
+        HStack(spacing: 0) {
+            liveLeading
+                .frame(maxWidth: .infinity, alignment: .leading)
+            liveTrailing
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome))
+    }
+
+    private var liveLeading: some View {
+        Group {
+            if let module = liveModule {
+                module.compactLiveLeadingErased()
+            } else {
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            }
+        }
+    }
+
+    private var liveTrailing: some View {
+        Group {
+            if let module = liveModule {
+                module.compactLiveTrailingErased()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+    }
+
     private func liveWing<Content: View>(
         alignment: Alignment,
+        height: CGFloat,
         @ViewBuilder content: () -> Content
     ) -> some View {
         content()
-            .frame(width: NotchLayout.liveWingWidth, height: NotchLayout.compactBodyHeight(for: screenGeometry), alignment: alignment)
+            .frame(width: NotchLayout.liveWingWidth, height: height, alignment: alignment)
             .clipped()
     }
 
-    private var plainCompact: some View {
-        HStack(spacing: MorganizerTheme.Spacing.sm) {
-            leadingModuleIcon
-            if let module = liveModule ?? activeModule {
-                module.compactContentErased()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text("Morganizer")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-        }
-        .padding(.horizontal, MorganizerTheme.Spacing.md + MorganizerTheme.Radius.compactTop)
-        .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry))
-    }
-
-    private var leadingModuleIcon: some View {
-        Image(systemName: (liveModule ?? activeModule)?.systemImage ?? "square.grid.2x2")
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(MorganizerTheme.ColorToken.accent)
+    private var idleNotchFallback: some View {
+        Color.clear
+            .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome))
     }
 
     private var liveModule: (any MorganizerModule)? {
@@ -180,14 +216,6 @@ struct IslandRootView: View {
             return registry.enabledModules().first(where: { $0.id == id })
         }
         return IslandController.liveCompactModule(in: registry.enabledModules())
-    }
-
-    private var activeModule: (any MorganizerModule)? {
-        if let selectedModuleID,
-           let module = registry.enabledModules().first(where: { $0.id == selectedModuleID }) {
-            return module
-        }
-        return registry.enabledModules().first
     }
 
     private func handleCompactDrop(_ providers: [NSItemProvider]) -> Bool {

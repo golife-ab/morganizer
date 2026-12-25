@@ -5,6 +5,7 @@ import SwiftUI
 public final class IslandController {
     public let viewModel: IslandViewModel
     private let registry: ModuleRegistry
+    private let settings: SettingsStore
     private let onOpenSettings: () -> Void
     private var panel: IslandPanel?
     private var cancellables = Set<AnyCancellable>()
@@ -17,10 +18,12 @@ public final class IslandController {
     public init(
         registry: ModuleRegistry,
         viewModel: IslandViewModel,
+        settings: SettingsStore = .shared,
         onOpenSettings: @escaping () -> Void = {}
     ) {
         self.registry = registry
         self.viewModel = viewModel
+        self.settings = settings
         self.onOpenSettings = onOpenSettings
     }
 
@@ -42,6 +45,7 @@ public final class IslandController {
             let root = IslandHostView(
                 viewModel: viewModel,
                 registry: registry,
+                settings: settings,
                 onOpenSettings: onOpenSettings
             )
             let host = NSHostingView(rootView: root)
@@ -70,6 +74,16 @@ public final class IslandController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
+                self.applyPanelFrame(expanded: self.viewModel.expanded)
+            }
+            .store(in: &cancellables)
+
+        settings.$islandStyle
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.cancelPendingResize()
                 self.applyPanelFrame(expanded: self.viewModel.expanded)
             }
             .store(in: &cancellables)
@@ -177,21 +191,29 @@ public final class IslandController {
         return NotchLayout.ScreenGeometry(screen: screen)
     }
 
+    private func chromeStyle() -> IslandChromeStyle {
+        NotchLayout.chromeStyle(setting: settings.islandStyle, screen: screenGeometry())
+    }
+
     private func panelSize(expanded: Bool) -> NSSize {
         let geometry = screenGeometry()
+        let chrome = chromeStyle()
         if expanded {
-            return NotchLayout.expandedPanelSize(for: geometry)
+            return NotchLayout.expandedPanelSize(for: geometry, chrome: chrome)
         }
         return NotchLayout.compactPanelSize(
             for: geometry,
-            liveActivity: viewModel.compactLiveActivity
+            liveActivity: viewModel.compactLiveActivity,
+            chrome: chrome
         )
     }
 
     private func applyPanelFrame(expanded: Bool) {
         guard let panel else { return }
+        let geometry = screenGeometry()
+        let chrome = chromeStyle()
         let size = panelSize(expanded: expanded)
-        let target = NotchLayout.frame(for: size, expanded: expanded, screen: screenGeometry())
+        let target = NotchLayout.frame(for: size, expanded: expanded, screen: geometry, chrome: chrome)
         panel.setFrame(target, display: true)
     }
 
@@ -223,6 +245,7 @@ public final class IslandController {
 private struct IslandHostView: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var registry: ModuleRegistry
+    @ObservedObject var settings: SettingsStore
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -230,6 +253,7 @@ private struct IslandHostView: View {
             viewModel: viewModel,
             registry: registry,
             screenGeometry: currentScreenGeometry,
+            islandStyle: settings.islandStyle,
             onOpenSettings: onOpenSettings
         )
     }

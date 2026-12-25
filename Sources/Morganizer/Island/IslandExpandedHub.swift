@@ -4,6 +4,7 @@ struct IslandExpandedHub: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var registry: ModuleRegistry
     let screenGeometry: NotchLayout.ScreenGeometry
+    let chrome: IslandChromeStyle
     @Binding var selectedModuleID: String?
     let onOpenSettings: () -> Void
     @Namespace private var tabHighlight
@@ -15,7 +16,7 @@ struct IslandExpandedHub: View {
             headerBar
             moduleContent
         }
-        .padding(.top, NotchLayout.compactBodyHeight(for: screenGeometry) + 8)
+        .padding(.top, NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome) + 8)
         .padding(.horizontal, 34)
         .padding(.bottom, 16)
     }

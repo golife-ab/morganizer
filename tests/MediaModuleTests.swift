@@ -213,7 +213,7 @@ final class MediaModuleTests: XCTestCase {
         _ = module.settingsContent()
     }
 
-    func testLiveCompactActivityOnlyWhilePlaying() {
+    func testLiveCompactActivityWhileNowPlayingIncludingPaused() {
         let apps = MockPlaybackAppRunning()
         apps.runningClients = [.music]
         let runner = MockScriptRunner(responses: [
@@ -224,14 +224,25 @@ final class MediaModuleTests: XCTestCase {
             pollInterval: 10_000
         )
         XCTAssertFalse(module.showsCompactLiveActivity)
-        let done = expectation(description: "playing published")
+        let playing = expectation(description: "playing published")
         module.refresh()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             XCTAssertTrue(module.nowPlaying.isPlaying)
             XCTAssertTrue(module.showsCompactLiveActivity)
-            done.fulfill()
+            playing.fulfill()
         }
-        wait(for: [done], timeout: 2)
+        wait(for: [playing], timeout: 2)
+
+        runner.responses["Music"] = "Live\tBand\tSet\tpaused"
+        let paused = expectation(description: "paused published")
+        module.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            XCTAssertFalse(module.nowPlaying.isPlaying)
+            XCTAssertFalse(module.nowPlaying.isIdle)
+            XCTAssertTrue(module.showsCompactLiveActivity)
+            paused.fulfill()
+        }
+        wait(for: [paused], timeout: 2)
     }
 }
 

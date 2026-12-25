@@ -53,15 +53,14 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertEqual(geometry.notchWidth, NotchLayout.notchWidthFallback)
     }
 
-    func testNonNotchWidthZeroAndCompactPanelSize() {
+    func testNonNotchWidthZeroAndForcedNotchCompactPanelSize() {
         let geometry = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
         XCTAssertEqual(geometry.notchWidth, 0)
         XCTAssertEqual(geometry.notchHeight, 0)
-        let compact = NotchLayout.compactPanelSize(for: geometry)
-        XCTAssertEqual(compact.width, NotchLayout.nonNotchCompactWidth)
+        XCTAssertFalse(geometry.hasPhysicalNotch)
+        let compact = NotchLayout.compactPanelSize(for: geometry, chrome: .notch)
+        XCTAssertEqual(compact.width, NotchLayout.notchWidthFallback)
         XCTAssertEqual(compact.height, NotchLayout.nonNotchCompactHeight)
-        XCTAssertGreaterThanOrEqual(compact.width, 160)
-        XCTAssertLessThanOrEqual(compact.width, 220)
         XCTAssertEqual(compact.height, 32)
     }
 
@@ -143,8 +142,9 @@ final class NotchLayoutTests: XCTestCase {
             throw XCTSkip("No main screen in test host")
         }
         let geometry = NotchLayout.ScreenGeometry(screen: screen)
-        let size = NotchLayout.compactPanelSize(for: geometry)
-        let panel = NotchLayout.metrics(for: size, expanded: false, screen: screen)
+        let chrome = NotchLayout.chromeStyle(setting: .notch, screen: geometry)
+        let size = NotchLayout.compactPanelSize(for: geometry, chrome: chrome)
+        let panel = NotchLayout.metrics(for: size, expanded: false, screen: screen, chrome: chrome)
         XCTAssertEqual(panel.midX, screen.frame.midX, accuracy: 1)
         XCTAssertEqual(panel.maxY, screen.frame.maxY, accuracy: 1)
     }

@@ -15,6 +15,7 @@ public final class SettingsStore: ObservableObject {
     public enum Key {
         public static let launchAtLogin = "launchAtLogin"
         public static let showMenuBarItem = "showMenuBarItem"
+        public static let islandStyle = "islandStyle"
     }
 
     let moduleEnabledChanged = PassthroughSubject<ModuleEnabledChange, Never>()
@@ -27,10 +28,20 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(showMenuBarItem, forKey: Self.storageKey(Key.showMenuBarItem)) }
     }
 
+    @Published public var islandStyle: IslandStyle {
+        didSet { defaults.set(islandStyle.rawValue, forKey: Self.storageKey(Key.islandStyle)) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         launchAtLogin = defaults.bool(forKey: Self.storageKey(Key.launchAtLogin))
         showMenuBarItem = defaults.object(forKey: Self.storageKey(Key.showMenuBarItem)) as? Bool ?? true
+        if let raw = defaults.string(forKey: Self.storageKey(Key.islandStyle)),
+           let style = IslandStyle(rawValue: raw) {
+            islandStyle = style
+        } else {
+            islandStyle = .automatic
+        }
     }
 
     public func isModuleEnabled(id: String) -> Bool {

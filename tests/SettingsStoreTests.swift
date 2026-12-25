@@ -33,4 +33,15 @@ final class SettingsStoreTests: XCTestCase {
         store.launchAtLogin = true
         XCTAssertTrue(defaults.bool(forKey: "se.golife.morganizer.launchAtLogin"))
     }
+
+    func testIslandStyleDefaultsToAutomatic() {
+        XCTAssertEqual(store.islandStyle, .automatic)
+    }
+
+    func testIslandStylePersists() {
+        store.islandStyle = .dynamicIsland
+        XCTAssertEqual(defaults.string(forKey: "se.golife.morganizer.islandStyle"), "dynamicIsland")
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.islandStyle, .dynamicIsland)
+    }
 }
