@@ -5,7 +5,8 @@ public enum MorganizerTheme {
     public enum ColorToken {
         public static let pillBackground = Color(white: 0.08)
         public static let pillStroke = Color.white.opacity(0.12)
-        public static let hubBackground = Color(white: 0.06)
+        public static let hubBackground = Color.black
+        public static let hubRim = Color.white.opacity(0.12)
         public static let islandInnerSurface = Color.white.opacity(0.05)
         public static let accent = Color(red: 0.35, green: 0.62, blue: 1.0)
         public static let secondaryText = Color.white.opacity(0.82)
@@ -59,6 +60,16 @@ public enum MorganizerTheme {
     public static let panelCollapseDelay: TimeInterval = 0.42
     public static let hoverEnterDelay: TimeInterval = 0.16
     public static let hoverExitGrace: TimeInterval = 0.15
+
+    public static var hubBorder: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.18),
+                .init(color: ColorToken.hubRim, location: 0.85)
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+    }
 
     public static var specularBorder: LinearGradient {
         LinearGradient(
