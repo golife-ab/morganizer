@@ -59,7 +59,7 @@ struct HUDExpandedView: View {
     var body: some View {
         let volume = module.volume
         let brightness = module.brightness
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             HUDLevelControl(
                 title: "Volume",
                 icon: volume.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",

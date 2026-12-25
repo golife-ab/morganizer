@@ -8,11 +8,11 @@ public enum MorganizerTheme {
         public static let hubBackground = Color(white: 0.06)
         public static let islandInnerSurface = Color.white.opacity(0.05)
         public static let accent = Color(red: 0.35, green: 0.62, blue: 1.0)
-        public static let secondaryText = Color.white.opacity(0.68)
+        public static let secondaryText = Color.white.opacity(0.82)
         public static let tabSelected = Color.white.opacity(0.14)
-        public static let glassTint = Color.black.opacity(0.55)
-        public static let specularTop = Color.white.opacity(0.22)
-        public static let specularBottom = Color.white.opacity(0.05)
+        public static let glassTint = Color.black.opacity(0.16)
+        public static let specularTop = Color.white.opacity(0.38)
+        public static let specularBottom = Color.white.opacity(0.08)
         public static let hoverFill = Color.white.opacity(0.10)
     }
 
@@ -40,8 +40,8 @@ public enum MorganizerTheme {
     public enum Size {
         public static let compactPillHeight: CGFloat = 32
         public static let compactPillMinWidth: CGFloat = 196
-        public static let expandedHubWidth: CGFloat = 680
-        public static let expandedHubHeight: CGFloat = 280
+        public static let expandedHubWidth: CGFloat = 636
+        public static let expandedHubHeight: CGFloat = 236
         public static let iconButton: CGFloat = 28
 
         public static var compactPanelSize: NSSize {
@@ -65,7 +65,7 @@ public enum MorganizerTheme {
             stops: [
                 .init(color: ColorToken.specularTop, location: 0),
                 .init(color: ColorToken.specularBottom, location: 0.62),
-                .init(color: .white.opacity(0.14), location: 1)
+                .init(color: .white.opacity(0.24), location: 1)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing

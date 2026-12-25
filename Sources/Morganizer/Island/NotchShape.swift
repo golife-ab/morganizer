@@ -73,9 +73,9 @@ struct NotchChrome<Content: View>: View {
             .overlay {
                 LinearGradient(
                     stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black.opacity(expanded ? 0.64 : 1), location: 0.22),
-                        .init(color: .black.opacity(expanded ? 0.55 : 1), location: 1)
+                        .init(color: .black.opacity(seamlessIdle ? 1 : 0.44), location: 0),
+                        .init(color: .black.opacity(seamlessIdle ? 1 : 0.32), location: 0.22),
+                        .init(color: .black.opacity(seamlessIdle ? 1 : 0.26), location: 1)
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
@@ -84,7 +84,7 @@ struct NotchChrome<Content: View>: View {
             .overlay {
                 shape.stroke(MorganizerTheme.specularBorder, lineWidth: 2 / displayScale)
                     .mask(Rectangle().padding(.top, 1 / displayScale))
-                    .opacity(expanded ? 1 : 0)
+                    .opacity(seamlessIdle ? 0 : 1)
                     .allowsHitTesting(false)
             }
             .clipShape(shape)

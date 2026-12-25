@@ -73,6 +73,16 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry), geometry.notchHeight)
     }
 
+    func testExpandedHubKeepsSameContentHeightBelowMenuBarAndNotch() {
+        let plain = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        let plainSize = NotchLayout.expandedPanelSize(for: plain)
+        let notchedSize = NotchLayout.expandedPanelSize(for: notchedGeometry(height: 37))
+
+        XCTAssertEqual(plainSize, NSSize(width: 636, height: 268))
+        XCTAssertEqual(notchedSize.width, plainSize.width)
+        XCTAssertEqual(notchedSize.height - 37, plainSize.height - NotchLayout.nonNotchCompactHeight)
+    }
+
     func testExpandedSilhouetteLeavesEarsAndBottomCornersClear() {
         let screen = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 37)
         let size = NotchLayout.expandedPanelSize(for: screen)
