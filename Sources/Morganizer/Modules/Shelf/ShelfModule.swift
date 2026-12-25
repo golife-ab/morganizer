@@ -69,18 +69,9 @@ public final class ShelfModule: MorganizerModule {
         guard !fileProviders.isEmpty else { return }
 
         for provider in fileProviders {
-            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { [weak self] item, _ in
-                guard let self else { return }
-                let rawURL: URL?
-                if let url = item as? URL {
-                    rawURL = url
-                } else if let data = item as? Data {
-                    rawURL = URL(dataRepresentation: data, relativeTo: nil)
-                } else {
-                    rawURL = nil
-                }
-                guard let url = rawURL else { return }
-                self.enqueueImport(from: url)
+            _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
+                guard let url, url.isFileURL else { return }
+                self?.enqueueImport(from: url)
             }
         }
     }

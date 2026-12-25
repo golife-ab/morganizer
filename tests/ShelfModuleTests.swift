@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import XCTest
 @testable import MorganizerLib
@@ -17,6 +18,20 @@ final class ShelfPersistenceTests: XCTestCase {
         if let tempRoot {
             try? FileManager.default.removeItem(at: tempRoot)
         }
+    }
+
+    func testDroppedFileURLImportsIntoShelf() throws {
+        let source = tempRoot.appendingPathComponent("drop.txt")
+        try Data("shelf".utf8).write(to: source)
+        let module = ShelfModule(persistence: persistence)
+        let imported = expectation(description: "dropped file published")
+        let subscription = module.$items.dropFirst().sink { items in
+            XCTAssertEqual(items.map(\.displayName), ["drop.txt"])
+            imported.fulfill()
+        }
+        defer { subscription.cancel() }
+        module.acceptDrop(providers: [NSItemProvider(object: source as NSURL)])
+        wait(for: [imported], timeout: 2)
     }
 
     func testImportRemoveAndReload() throws {
