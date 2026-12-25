@@ -39,7 +39,9 @@ struct IslandRootView: View {
 
     var body: some View {
         let size = viewModel.expanded ? expandedSize : compactSize
-        Color.clear.overlay(alignment: chrome == .dynamicIsland ? .center : .top) {
+        // Top-align in both chrome styles so the compact silhouette stays glued to
+        // the panel top when `onWillExpand` grows the window before the spring runs.
+        Color.clear.overlay(alignment: .top) {
             IslandChrome(
                 chrome: chrome,
                 expanded: viewModel.expanded,

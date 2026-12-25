@@ -129,44 +129,16 @@ struct NotchChrome<Content: View>: View {
         let shape = NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
         // The panel drives the silhouette. Neither the outgoing nor incoming content
         // can change its size while the spring is running.
-        let border = expanded ? MorganizerTheme.hubBorder : MorganizerTheme.specularBorder
-        backdrop(in: shape)
+        // Keep one stable black fill so idle, compact Live Activity, and expanded
+        // chrome never swap identity or flash a translucent gray against the notch.
+        MorganizerTheme.ColorToken.hubBackground
             .overlay(alignment: .top) { content }
             .overlay {
-                shape.stroke(border, lineWidth: 2 / displayScale)
+                shape.stroke(MorganizerTheme.hubBorder, lineWidth: 2 / displayScale)
                     .mask(Rectangle().padding(.top, 1 / displayScale))
-                    .opacity(seamlessIdle ? 0 : 1)
+                    .opacity(expanded ? 1 : 0)
                     .allowsHitTesting(false)
             }
             .clipShape(shape)
-    }
-
-    @ViewBuilder
-    private func backdrop(in shape: NotchShape) -> some View {
-        if expanded || seamlessIdle {
-            MorganizerTheme.ColorToken.hubBackground.transition(.identity)
-        } else {
-            compactGlass(in: shape)
-                .overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(0.44), location: 0),
-                            .init(color: .black.opacity(0.32), location: 0.22),
-                            .init(color: .black.opacity(0.26), location: 1)
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                }
-                .transition(.identity)
-        }
-    }
-
-    @ViewBuilder
-    private func compactGlass(in shape: NotchShape) -> some View {
-        if #available(macOS 26.0, *) {
-            Color.clear.glassEffect(.regular.tint(MorganizerTheme.ColorToken.glassTint), in: shape)
-        } else {
-            shape.fill(.regularMaterial)
-        }
     }
 }
