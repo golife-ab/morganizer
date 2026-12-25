@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 
-/// Registers a global hotkey using Carbon signature `MRGZ` (`0x4D52475A`).
+/// Defaults to the island's Carbon signature `MRGZ`.
 public final class GlobalHotkey {
     public static let signature: OSType = 0x4D_52_47_5A
 
@@ -10,7 +10,11 @@ public final class GlobalHotkey {
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
 
-    public init() {}
+    private let eventSignature: OSType
+
+    public init(signature: OSType = GlobalHotkey.signature) {
+        eventSignature = signature
+    }
 
     deinit {
         unregister()
@@ -34,7 +38,7 @@ public final class GlobalHotkey {
                 nil,
                 &hotKeyID
             )
-            if hotKeyID.signature == GlobalHotkey.signature {
+            if hotKeyID.signature == hotkey.eventSignature {
                 DispatchQueue.main.async { hotkey.onPressed?() }
                 return noErr
             }
@@ -43,7 +47,7 @@ public final class GlobalHotkey {
 
         InstallEventHandler(GetApplicationEventTarget(), handler, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
 
-        let hotKeyID = EventHotKeyID(signature: GlobalHotkey.signature, id: 1)
+        let hotKeyID = EventHotKeyID(signature: eventSignature, id: 1)
         RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
     }
 
