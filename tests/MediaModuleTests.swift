@@ -23,6 +23,12 @@ private final class MockScriptRunner: AppleScriptRunning, @unchecked Sendable {
 
 private final class MockPlaybackAppRunning: PlaybackAppRunning, @unchecked Sendable {
     var runningClients: Set<PlaybackClient> = []
+    let streamingID = "se.golife.client"
+
+    func runningIdentifier(for client: PlaybackClient) -> String? {
+        guard isRunning(client: client) else { return nil }
+        return client == .streaming ? streamingID : client.bundleIdentifier
+    }
 
     func isRunning(client: PlaybackClient) -> Bool {
         runningClients.contains(client)
@@ -30,6 +36,16 @@ private final class MockPlaybackAppRunning: PlaybackAppRunning, @unchecked Senda
 }
 
 final class NowPlayingProbeTests: XCTestCase {
+    func testStreamingRequiresPlaybackVocabularyAndValidIdentifier() {
+        let dictionary = """
+        <property name="current track"/><property name="player state"/>
+        <command name="next track"/><command name="previous track"/>
+        """
+        XCTAssertTrue(SystemPlaybackAppRunning.supportsPlayback(id: "se.golife.client", dictionary: dictionary))
+        XCTAssertFalse(SystemPlaybackAppRunning.supportsPlayback(id: "se.golife.client", dictionary: ""))
+        XCTAssertFalse(SystemPlaybackAppRunning.supportsPlayback(id: "invalid\".client", dictionary: dictionary))
+    }
+
     func testParseProbeResultPlaying() {
         let probe = NowPlayingProbe(runner: MockScriptRunner())
         let snapshot = probe.parseProbeResult("Track\tArtist\tAlbum\tplaying", client: .music)
@@ -51,7 +67,7 @@ final class NowPlayingProbeTests: XCTestCase {
         apps.runningClients = [.music, .streaming]
         let runner = MockScriptRunner(responses: [
             "Music": "Alpha\tA\tAL\tpaused",
-            PlaybackClient.streaming.bundleIdentifier: "Beta\tB\tBL\tplaying"
+            apps.streamingID: "Beta\tB\tBL\tplaying"
         ])
         let probe = NowPlayingProbe(runner: runner, appRunning: apps)
         let snapshot = probe.currentSnapshot()
@@ -59,7 +75,7 @@ final class NowPlayingProbeTests: XCTestCase {
         XCTAssertTrue(snapshot.isPlaying)
         XCTAssertEqual(snapshot.client, .streaming)
         probe.nextTrack(snapshot: snapshot)
-        XCTAssertTrue(runner.scriptsRun.last?.contains("tell application id \"\(PlaybackClient.streaming.bundleIdentifier)\"") == true)
+        XCTAssertTrue(runner.scriptsRun.last?.contains("tell application id \"\(apps.streamingID)\"") == true)
         XCTAssertTrue(runner.scriptsRun.last?.contains("next track") == true)
     }
 

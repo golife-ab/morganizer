@@ -7,7 +7,7 @@ public enum PlaybackClient: String, CaseIterable, Equatable, Sendable {
     public var bundleIdentifier: String {
         switch self {
         case .music: return "com.apple.Music"
-        case .streaming: return "com.spotify.client"
+        case .streaming: return SystemPlaybackAppRunning.streamingIdentifier ?? ""
         }
     }
 }
