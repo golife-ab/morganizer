@@ -16,6 +16,7 @@ public final class SettingsStore: ObservableObject {
         public static let launchAtLogin = "launchAtLogin"
         public static let showMenuBarItem = "showMenuBarItem"
         public static let islandStyle = "islandStyle"
+        public static let accessibilitySetupDismissed = "accessibilitySetupDismissed"
     }
 
     let moduleEnabledChanged = PassthroughSubject<ModuleEnabledChange, Never>()
@@ -32,6 +33,10 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(islandStyle.rawValue, forKey: Self.storageKey(Key.islandStyle)) }
     }
 
+    @Published public var accessibilitySetupDismissed: Bool {
+        didSet { defaults.set(accessibilitySetupDismissed, forKey: Self.storageKey(Key.accessibilitySetupDismissed)) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         launchAtLogin = defaults.bool(forKey: Self.storageKey(Key.launchAtLogin))
@@ -42,6 +47,15 @@ public final class SettingsStore: ObservableObject {
         } else {
             islandStyle = .automatic
         }
+        accessibilitySetupDismissed = defaults.bool(forKey: Self.storageKey(Key.accessibilitySetupDismissed))
+    }
+
+    public func dismissAccessibilitySetup() {
+        accessibilitySetupDismissed = true
+    }
+
+    public func resetAccessibilitySetupDismissal() {
+        accessibilitySetupDismissed = false
     }
 
     public func isModuleEnabled(id: String) -> Bool {
@@ -66,3 +80,5 @@ public final class SettingsStore: ObservableObject {
         "se.golife.morganizer.\(key)"
     }
 }
+
+extension SettingsStore: AccessibilitySetupDismissalStoring {}

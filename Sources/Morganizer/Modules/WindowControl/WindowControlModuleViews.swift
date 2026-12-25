@@ -39,8 +39,8 @@ struct WindowControlExpandedView: View {
             Text("Allow Accessibility access to move and resize windows.")
                 .font(.system(size: 12))
             Spacer(minLength: 0)
-            Button("Open Accessibility Settings") {
-                module.openAccessibilitySettings()
+            Button("Set Up Accessibility") {
+                AccessibilitySetupCoordinator.shared.openFromUserAction()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
@@ -84,14 +84,7 @@ struct WindowControlSettingsView: View {
                 module.resetShortcutsToDefaults()
                 messages = [:]
             }
-            if !module.isAccessibilityTrusted {
-                Text("Accessibility access is currently off.")
-                    .font(.subheadline)
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                Button("Open Accessibility Settings") {
-                    module.openAccessibilitySettings()
-                }
-            }
+            AccessibilitySettingsStatusView()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { module.refreshAccessibilityStatus() }

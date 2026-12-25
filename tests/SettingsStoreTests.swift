@@ -44,4 +44,13 @@ final class SettingsStoreTests: XCTestCase {
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.islandStyle, .dynamicIsland)
     }
+
+    func testAccessibilitySetupDismissalPersistsAndResets() {
+        XCTAssertFalse(store.accessibilitySetupDismissed)
+        store.dismissAccessibilitySetup()
+        XCTAssertTrue(defaults.bool(forKey: "se.golife.morganizer.accessibilitySetupDismissed"))
+        store.resetAccessibilitySetupDismissal()
+        XCTAssertFalse(store.accessibilitySetupDismissed)
+        XCTAssertFalse(defaults.bool(forKey: "se.golife.morganizer.accessibilitySetupDismissed"))
+    }
 }

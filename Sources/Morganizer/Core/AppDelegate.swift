@@ -8,6 +8,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkey = GlobalHotkey()
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var accessibilitySetupWindow: AccessibilitySetupWindowController?
     private let islandViewModel = IslandViewModel()
     private var islandController: IslandController?
     private var cancellables = Set<AnyCancellable>()
@@ -34,6 +35,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(SystemModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
+        configureAccessibilitySetup()
+        presentAccessibilitySetupOnLaunchIfNeeded()
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -73,6 +76,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "Toggle Island", action: #selector(toggleIsland), keyEquivalent: ""))
         menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Set Up Accessibility…", action: #selector(openAccessibilitySetup), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Morganizer", action: #selector(quit), keyEquivalent: "q"))
@@ -90,6 +94,32 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         islandViewModel.openSettings(present: showSettingsWindow)
     }
 
+    @objc private func openAccessibilitySetup() {
+        showAccessibilitySetupWindow(resetDismissal: true)
+    }
+
+    private func configureAccessibilitySetup() {
+        AccessibilitySetupCoordinator.shared.presentSetupWindow = { [weak self] resetDismissal in
+            self?.showAccessibilitySetupWindow(resetDismissal: resetDismissal)
+        }
+    }
+
+    private func presentAccessibilitySetupOnLaunchIfNeeded() {
+        let trusted = SystemAccessibilityProcessTrust().isProcessTrusted
+        guard AccessibilitySetupLaunchPolicy.shouldPresentOnLaunch(
+            isTrusted: trusted,
+            dismissed: settings.accessibilitySetupDismissed
+        ) else { return }
+        showAccessibilitySetupWindow(resetDismissal: false)
+    }
+
+    private func showAccessibilitySetupWindow(resetDismissal: Bool) {
+        if accessibilitySetupWindow == nil {
+            accessibilitySetupWindow = AccessibilitySetupWindowController(store: settings)
+        }
+        accessibilitySetupWindow?.show(resetDismissal: resetDismissal)
+    }
+
     private func showSettingsWindow() {
         if settingsWindow == nil {
             let view = SettingsRootView(settings: settings, registry: registry)
@@ -103,10 +133,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             window.contentView = NSHostingView(rootView: view)
             window.center()
             window.isReleasedWhenClosed = false
+            window.hidesOnDeactivate = false
             settingsWindow = window
         }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if let settingsWindow {
+            AccessoryAppWindowPresenter.present(settingsWindow, floating: false)
+        }
     }
 
     @objc private func quit() {

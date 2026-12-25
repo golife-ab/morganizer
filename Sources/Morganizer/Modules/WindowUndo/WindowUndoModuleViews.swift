@@ -38,8 +38,8 @@ struct WindowUndoExpandedView: View {
             Text("Allow access to read window titles and document paths.")
                 .font(.system(size: 12))
             Spacer(minLength: 0)
-            Button("Open Accessibility Settings") {
-                module.openAccessibilitySettings()
+            Button("Set Up Accessibility") {
+                AccessibilitySetupCoordinator.shared.openFromUserAction()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
@@ -172,11 +172,7 @@ struct WindowUndoSettingsView: View {
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            if !module.isAccessibilityTrusted {
-                Button("Open Accessibility Settings") {
-                    module.openAccessibilitySettings()
-                }
-            }
+            AccessibilitySettingsStatusView()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { module.refreshAccessibilityStatus() }
