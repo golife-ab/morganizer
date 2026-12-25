@@ -6,16 +6,10 @@ struct ShelfCompactView: View {
     @ObservedObject var module: ShelfModule
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: module.items.isEmpty ? "tray" : "tray.full.fill")
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
-            Text(module.items.isEmpty ? "Shelf" : "\(module.items.count) on shelf")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
-        }
+        Text(module.isDropTargeted ? "Drop" : (module.items.isEmpty ? "Shelf" : "\(module.items.count)"))
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
     }
 }
 
@@ -55,10 +49,7 @@ struct ShelfExpandedView: View {
                 module.isDropTargeted ? MorganizerTheme.ColorToken.accent : MorganizerTheme.ColorToken.pillStroke,
                 style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
             )
-            .background(
-                RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                    .fill(MorganizerTheme.ColorToken.tabSelected.opacity(module.isDropTargeted ? 0.9 : 0.5))
-            )
+            .morganizerGlassRow(interactive: true)
             .frame(height: 52)
             .overlay {
                 Text("Drop files here")
@@ -121,10 +112,7 @@ private struct ShelfItemRow: View {
         }
         .padding(.horizontal, MorganizerTheme.Spacing.sm)
         .padding(.vertical, MorganizerTheme.Spacing.xs)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow()
         .onDrag {
             let provider = NSItemProvider(object: fileURL as NSURL)
             provider.suggestedName = item.displayName

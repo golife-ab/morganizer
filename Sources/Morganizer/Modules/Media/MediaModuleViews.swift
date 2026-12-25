@@ -6,16 +6,16 @@ struct MediaCompactView: View {
     private var snapshot: NowPlayingSnapshot { module.nowPlaying }
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            Image(systemName: snapshot.isIdle ? "music.note" : (snapshot.isPlaying ? "waveform" : "pause.fill"))
+        HStack(spacing: MorganizerTheme.Spacing.xxs) {
+            Image(systemName: snapshot.isPlaying ? "waveform" : "music.note")
                 .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
             Text(snapshot.isIdle ? "Media" : snapshot.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(maxWidth: MorganizerTheme.Size.compactPillMinWidth - MorganizerTheme.Size.iconButton)
+                .minimumScaleFactor(0.7)
         }
     }
 }
@@ -67,10 +67,7 @@ struct MediaExpandedView: View {
         }
         .padding(MorganizerTheme.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow()
     }
 
     private var clientLabel: String {

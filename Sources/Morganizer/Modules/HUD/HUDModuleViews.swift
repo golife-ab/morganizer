@@ -7,25 +7,22 @@ struct HUDCompactView: View {
     private var brightness: HUDBrightnessSnapshot { module.brightness }
 
     var body: some View {
-        HStack(spacing: MorganizerTheme.Spacing.xxs) {
+        HStack(spacing: 3) {
             Image(systemName: volumeIcon)
                 .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
             Text(HUDCompactFormatting.percentText(volume))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
-            Text("·")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             Image(systemName: "sun.max.fill")
                 .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
             Text(HUDCompactFormatting.percentText(brightness))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
         }
         .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
+        .minimumScaleFactor(0.65)
     }
 
     private var volumeIcon: String {
@@ -40,7 +37,6 @@ struct HUDCompactView: View {
         }
         return "speaker.wave.3.fill"
     }
-
 }
 
 enum HUDCompactFormatting {
@@ -98,10 +94,7 @@ private struct HUDVolumeControlCard: View {
         }
         .padding(MorganizerTheme.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow(interactive: true)
     }
 
     @ViewBuilder
@@ -146,9 +139,6 @@ private struct HUDBrightnessControlCard: View {
         }
         .padding(MorganizerTheme.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
+        .morganizerGlassRow(interactive: true)
     }
 }
