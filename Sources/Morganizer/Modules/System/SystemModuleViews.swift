@@ -28,9 +28,9 @@ struct SystemExpandedView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: showsStatus ? 6 : 12) {
+        VStack(alignment: .leading, spacing: showsStatus ? 6 : 10) {
             gaugeRow
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             toggleRow
             if module.keyboardCleaningActive {
                 keyboardUnlockRow
@@ -70,7 +70,7 @@ struct SystemExpandedView: View {
                 detail: diskDetail
             )
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     private var cpuDetail: String {
@@ -200,44 +200,34 @@ private struct SystemRingGauge: View {
     let detail: String?
 
     var body: some View {
-        VStack(spacing: 5) {
-            ZStack {
-                Circle()
-                    .strokeBorder(color.opacity(0.16), lineWidth: 7)
-                Circle()
-                    .inset(by: 3.5)
-                    .trim(from: 0, to: fraction)
-                    .stroke(
-                        color.gradient,
-                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.45), value: fraction)
-                VStack(spacing: 2) {
-                    Text(percentText)
-                        .font(.system(size: 23, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .monospacedDigit()
-                    Text(title.uppercased())
-                        .font(.system(size: 10, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundStyle(color)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 10)
+        ZStack {
+            Circle()
+                .strokeBorder(color.opacity(0.16), lineWidth: 7)
+            Circle()
+                .inset(by: 3.5)
+                .trim(from: 0, to: fraction)
+                .stroke(
+                    color.gradient,
+                    style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .animation(.easeInOut(duration: 0.45), value: fraction)
+            VStack(spacing: 2) {
+                Text(percentText)
+                    .font(.system(size: 23, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+                Text(title.uppercased())
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(color)
             }
-            .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: 88, maxHeight: 88)
-            // Reserve one line so all three rings stay aligned at constrained heights.
-            Text(detail ?? " ")
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .layoutPriority(1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 10)
         }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 88, maxHeight: 88)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
