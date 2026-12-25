@@ -25,6 +25,8 @@ FRAMEWORKS=(
   -framework ServiceManagement
   -framework QuartzCore
   -framework Combine
+  -framework CoreAudio
+  -framework AudioToolbox
 )
 
 swiftc \
