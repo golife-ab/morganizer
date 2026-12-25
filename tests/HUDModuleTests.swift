@@ -1,4 +1,5 @@
 import CoreAudio
+import CoreGraphics
 import SwiftUI
 import XCTest
 @testable import MorganizerLib
@@ -201,8 +202,194 @@ final class SystemVolumeControllerTests: XCTestCase {
     }
 }
 
+private final class MockBrightnessBackend: BrightnessBackend, @unchecked Sendable {
+    var brightness: Float?
+    var writeSucceeds = true
+    private(set) var readCount = 0
+    private(set) var writtenValues: [Float] = []
+
+    func readBrightness() -> Float? {
+        readCount += 1
+        return brightness
+    }
+
+    func writeBrightness(_ scalar: Float) -> Bool {
+        writtenValues.append(scalar)
+        return writeSucceeds && brightness != nil
+    }
+}
+
+private struct FakeOnlineDisplayProvider: OnlineDisplayProviding {
+    var displays: [OnlineDisplay]
+    var mainID: CGDirectDisplayID
+
+    func onlineDisplays() -> [OnlineDisplay] {
+        displays
+    }
+
+    func mainDisplayID() -> CGDirectDisplayID {
+        mainID
+    }
+}
+
 final class DisplayBrightnessControllerTests: XCTestCase {
     func testSnapshotDoesNotCrash() {
         _ = DisplayBrightnessController().snapshot()
+    }
+
+    func testSnapshotPrefersDisplayServicesOverIODisplayConnect() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = 0.42
+        let ioDisplayConnect = MockBrightnessBackend()
+        ioDisplayConnect.brightness = 0.91
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        let snapshot = controller.snapshot()
+
+        XCTAssertEqual(snapshot.scalar, 0.42, accuracy: 0.001)
+        XCTAssertTrue(snapshot.canControl)
+        XCTAssertEqual(displayServices.readCount, 1)
+        XCTAssertEqual(ioDisplayConnect.readCount, 0)
+    }
+
+    func testSnapshotFallsBackToIODisplayConnectWhenDisplayServicesFails() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = nil
+        let ioDisplayConnect = MockBrightnessBackend()
+        ioDisplayConnect.brightness = 0.67
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        let snapshot = controller.snapshot()
+
+        XCTAssertEqual(snapshot.scalar, 0.67, accuracy: 0.001)
+        XCTAssertTrue(snapshot.canControl)
+        XCTAssertEqual(displayServices.readCount, 1)
+        XCTAssertEqual(ioDisplayConnect.readCount, 1)
+    }
+
+    func testSnapshotIsUnavailableWhenBothBackendsFail() {
+        let displayServices = MockBrightnessBackend()
+        let ioDisplayConnect = MockBrightnessBackend()
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        XCTAssertEqual(controller.snapshot(), .unavailable)
+        XCTAssertEqual(displayServices.readCount, 1)
+        XCTAssertEqual(ioDisplayConnect.readCount, 1)
+    }
+
+    func testSetBrightnessPrefersDisplayServicesOverIODisplayConnect() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = 0.3
+        let ioDisplayConnect = MockBrightnessBackend()
+        ioDisplayConnect.brightness = 0.3
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        controller.setBrightnessScalar(0.55)
+
+        XCTAssertEqual(displayServices.writtenValues, [0.55])
+        XCTAssertTrue(ioDisplayConnect.writtenValues.isEmpty)
+    }
+
+    func testSetBrightnessFallsBackToIODisplayConnectWhenDisplayServicesFails() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = nil
+        displayServices.writeSucceeds = false
+        let ioDisplayConnect = MockBrightnessBackend()
+        ioDisplayConnect.brightness = 0.2
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        controller.setBrightnessScalar(0.4)
+
+        XCTAssertEqual(displayServices.writtenValues, [0.4])
+        XCTAssertEqual(ioDisplayConnect.writtenValues, [0.4])
+    }
+
+    func testPrefersBuiltInDisplayOverExternalDisplays() {
+        let selector = PreferredBrightnessDisplaySelector(
+            displays: FakeOnlineDisplayProvider(
+                displays: [
+                    OnlineDisplay(id: 11, isBuiltIn: false),
+                    OnlineDisplay(id: 22, isBuiltIn: true),
+                    OnlineDisplay(id: 33, isBuiltIn: false)
+                ],
+                mainID: 11
+            )
+        )
+
+        XCTAssertEqual(selector.preferredDisplayID(), 22)
+    }
+
+    func testFallsBackToMainDisplayWhenNoBuiltInDisplayIsOnline() {
+        let selector = PreferredBrightnessDisplaySelector(
+            displays: FakeOnlineDisplayProvider(
+                displays: [
+                    OnlineDisplay(id: 11, isBuiltIn: false),
+                    OnlineDisplay(id: 33, isBuiltIn: false)
+                ],
+                mainID: 33
+            )
+        )
+
+        XCTAssertEqual(selector.preferredDisplayID(), 33)
+    }
+
+    func testSetBrightnessClampsValuesBelowZero() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = 0.5
+        let ioDisplayConnect = MockBrightnessBackend()
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        controller.setBrightnessScalar(-0.25)
+
+        XCTAssertEqual(displayServices.writtenValues, [0])
+        XCTAssertTrue(ioDisplayConnect.writtenValues.isEmpty)
+    }
+
+    func testSetBrightnessClampsValuesAboveOne() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = 0.5
+        let ioDisplayConnect = MockBrightnessBackend()
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        controller.setBrightnessScalar(1.8)
+
+        XCTAssertEqual(displayServices.writtenValues, [1])
+        XCTAssertTrue(ioDisplayConnect.writtenValues.isEmpty)
+    }
+
+    func testSnapshotClampsOutOfRangeBackendValues() {
+        let displayServices = MockBrightnessBackend()
+        displayServices.brightness = 1.4
+        let ioDisplayConnect = MockBrightnessBackend()
+        let controller = DisplayBrightnessController(
+            displayServices: displayServices,
+            ioDisplayConnect: ioDisplayConnect
+        )
+
+        XCTAssertEqual(controller.snapshot().scalar, 1, accuracy: 0.001)
+
+        displayServices.brightness = -0.2
+        XCTAssertEqual(controller.snapshot().scalar, 0, accuracy: 0.001)
     }
 }
