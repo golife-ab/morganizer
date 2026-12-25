@@ -8,6 +8,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkey = GlobalHotkey()
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private let islandViewModel = IslandViewModel()
     private var islandController: IslandController?
     private var cancellables = Set<AnyCancellable>()
 
@@ -15,7 +16,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         islandController = IslandController(
             registry: registry,
-            viewModel: IslandViewModel(),
+            viewModel: islandViewModel,
             onOpenSettings: { [weak self] in self?.openSettings() }
         )
         islandController?.show()
@@ -84,6 +85,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
+        islandViewModel.openSettings(present: showSettingsWindow)
+    }
+
+    private func showSettingsWindow() {
         if settingsWindow == nil {
             let view = SettingsRootView(settings: settings, registry: registry)
             let window = NSWindow(

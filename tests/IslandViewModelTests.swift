@@ -64,6 +64,31 @@ final class IslandViewModelTests: XCTestCase {
         XCTAssertTrue(model.pinnedOpen)
     }
 
+    func testOpeningSettingsCollapsesAndUnpinsBeforePresentation() {
+        let model = IslandViewModel()
+        model.compactTapped()
+        var presentations = 0
+        model.openSettings {
+            XCTAssertFalse(model.expanded)
+            XCTAssertFalse(model.pinnedOpen)
+            presentations += 1
+        }
+        XCTAssertEqual(presentations, 1)
+    }
+
+    func testOpeningSettingsCancelsPendingHoverExpansion() {
+        let model = IslandViewModel()
+        model.hoverEntered()
+        model.openSettings {}
+
+        let settled = expectation(description: "hover delay elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            XCTAssertFalse(model.expanded)
+            settled.fulfill()
+        }
+        wait(for: [settled], timeout: 1)
+    }
+
     func testPointerDownOutsideCollapses() {
         let model = IslandViewModel()
         model.compactTapped()

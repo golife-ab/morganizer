@@ -85,6 +85,11 @@ public final class IslandViewModel: ObservableObject {
         collapse()
     }
 
+    func openSettings(present: () -> Void) {
+        collapse()
+        present()
+    }
+
     public func collapse() {
         cancelHoverTimers()
         expanded = false
