@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Morganizer</string>
+	<key>CFBundleExecutable</key>
+	<string>Morganizer</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>se.golife.morganizer</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Morganizer</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Morganizer actions</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>morganizer</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>100</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>MDItemKeywords</key>
+	<string>dynamic,island,notch,media,controls,hud,organizer,morganizer</string>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>Morganizer reads Live Activities and some window information shown in the menu bar so they can appear in the island.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Morganizer controls what's playing from the island, saves your notes to the Notes app if you connect it, and asks Finder to put a file back when you undo moving it to the Trash.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Morganizer shows your AirPods and other Bluetooth devices when they connect, and finds nearby PCs to send files to with Drop.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_FC9F5ED42C8A._tcp</string>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Morganizer shows your next meeting in the island, with a one-click Join button.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Morganizer Drop finds PCs and phones on your network and sends files straight to them. Nothing goes through the internet.</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Send with Morganizer Drop</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>dropFiles</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
