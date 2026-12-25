@@ -25,14 +25,14 @@ final class ThemeTests: XCTestCase {
     }
 
     func testTimingConstants() {
-        XCTAssertEqual(MorganizerTheme.hoverEnterDelay, 0.10, accuracy: 0.001)
-        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.48, accuracy: 0.001)
+        XCTAssertEqual(MorganizerTheme.hoverEnterDelay, 0.16, accuracy: 0.001)
+        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.15, accuracy: 0.001)
         XCTAssertEqual(MorganizerTheme.panelCollapseDelay, 0.42, accuracy: 0.001)
     }
 
     func testSpringTokensMatchOpenAndCloseFeel() {
-        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.48, accuracy: 0.001)
-        XCTAssertGreaterThan(MorganizerTheme.panelCollapseDelay, 0.30)
+        XCTAssertEqual(MorganizerTheme.openSpring, .spring(response: 0.39, dampingFraction: 0.92))
+        XCTAssertEqual(MorganizerTheme.closeSpring, .spring(response: 0.24, dampingFraction: 0.94))
     }
 
     func testGlassTokensStayTranslucent() {
