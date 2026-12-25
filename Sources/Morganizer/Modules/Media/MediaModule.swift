@@ -7,8 +7,8 @@ public final class MediaModule: MorganizerModule {
     public let title = "Media"
     public let systemImage = "music.note"
     @Published public var isEnabled = true
-    public var showsCompactLiveActivity: Bool { nowPlaying.isPlaying }
-    public var compactLiveActivityRank: Int { 30 }
+    public var showsCompactLiveActivity: Bool { !nowPlaying.isIdle }
+    public var compactLiveActivityRank: Int { 20 }
 
     @Published private(set) var nowPlaying = NowPlayingSnapshot.idle
     @Published private(set) var artwork: NSImage?
@@ -58,6 +58,14 @@ public final class MediaModule: MorganizerModule {
 
     public func compactContent() -> some View {
         MediaCompactView(module: self)
+    }
+
+    public func compactLiveLeading() -> some View {
+        MediaCompactLiveLeading(module: self)
+    }
+
+    public func compactLiveTrailing() -> some View {
+        MediaCompactLiveTrailing(module: self)
     }
 
     public func expandedContent() -> some View {

@@ -63,6 +63,14 @@ public final class HUDModule: MorganizerModule {
         HUDCompactView(module: self)
     }
 
+    public func compactLiveLeading() -> some View {
+        HUDCompactLiveLeading(module: self)
+    }
+
+    public func compactLiveTrailing() -> some View {
+        HUDCompactLiveTrailing(module: self)
+    }
+
     public func expandedContent() -> some View {
         HUDExpandedView(module: self)
     }

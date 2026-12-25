@@ -43,6 +43,68 @@ struct NotchShape: Shape {
     }
 }
 
+/// Continuous capsule / rounded island used when chrome floats below the top edge.
+struct DynamicIslandShape: Shape {
+    var cornerRadius: CGFloat
+
+    var animatableData: CGFloat {
+        get { cornerRadius }
+        set { cornerRadius = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let radius = min(max(0, cornerRadius), min(rect.width, rect.height) / 2)
+        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect)
+    }
+}
+
+struct IslandChrome<Content: View>: View {
+    let chrome: IslandChromeStyle
+    let expanded: Bool
+    let liveActivity: Bool
+    let seamlessIdle: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if chrome == .dynamicIsland {
+            DynamicIslandChrome(expanded: expanded) {
+                content
+            }
+        } else {
+            NotchChrome(
+                expanded: expanded,
+                liveActivity: liveActivity,
+                seamlessIdle: seamlessIdle
+            ) {
+                content
+            }
+        }
+    }
+}
+
+struct DynamicIslandChrome<Content: View>: View {
+    let expanded: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.displayScale) private var displayScale
+
+    private var cornerRadius: CGFloat {
+        if expanded { return MorganizerTheme.Radius.expandedBottom }
+        return NotchLayout.dynamicIslandHeight / 2
+    }
+
+    var body: some View {
+        let shape = DynamicIslandShape(cornerRadius: cornerRadius)
+        let border = expanded ? MorganizerTheme.hubBorder : MorganizerTheme.dynamicIslandRim
+        MorganizerTheme.ColorToken.hubBackground
+            .overlay(alignment: .center) { content }
+            .overlay {
+                shape.stroke(border, lineWidth: 2 / displayScale)
+                    .allowsHitTesting(false)
+            }
+            .clipShape(shape)
+    }
+}
+
 struct NotchChrome<Content: View>: View {
     let expanded: Bool
     let liveActivity: Bool

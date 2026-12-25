@@ -17,6 +17,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         islandController = IslandController(
             registry: registry,
             viewModel: islandViewModel,
+            settings: settings,
             onOpenSettings: { [weak self] in self?.openSettings() }
         )
         islandController?.show()

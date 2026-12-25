@@ -8,6 +8,11 @@ public enum NotchLayout {
     public static let notchWidthFallback: CGFloat = 188
     public static let idleHoverSlop: CGFloat = 2
     public static let idleHoverBottomSlop: CGFloat = 1
+    public static let dynamicIslandIdleWidth: CGFloat = 126
+    public static let dynamicIslandLiveWidth: CGFloat = 196
+    public static let dynamicIslandHeight: CGFloat = 32
+    public static let dynamicIslandTopMargin: CGFloat = 7
+    public static let dynamicIslandHoverSlop: CGFloat = 3
 
     public struct ScreenGeometry {
         public let frame: CGRect
@@ -55,31 +60,68 @@ public enum NotchLayout {
         public var isNotchedDisplay: Bool {
             notchWidth > 0
         }
+
+        /// Physical camera notch is present when the top safe area is inset.
+        public var hasPhysicalNotch: Bool {
+            safeAreaTop > 0
+        }
     }
 
-    public static func compactBodyHeight(for screen: ScreenGeometry) -> CGFloat {
-        screen.isNotchedDisplay ? screen.notchHeight : nonNotchCompactHeight
+    public static func chromeStyle(
+        setting: IslandStyle,
+        screen: ScreenGeometry
+    ) -> IslandChromeStyle {
+        setting.resolved(hasNotch: screen.hasPhysicalNotch)
+    }
+
+    public static func compactBodyHeight(
+        for screen: ScreenGeometry,
+        chrome: IslandChromeStyle = .notch
+    ) -> CGFloat {
+        if chrome == .dynamicIsland {
+            return dynamicIslandHeight
+        }
+        return screen.isNotchedDisplay ? screen.notchHeight : nonNotchCompactHeight
+    }
+
+    public static func topMargin(for chrome: IslandChromeStyle) -> CGFloat {
+        chrome == .dynamicIsland ? dynamicIslandTopMargin : 0
     }
 
     /// Visible compact chrome. Idle notched islands match the hardware notch exactly.
     public static func compactVisualSize(
         for screen: ScreenGeometry,
-        liveActivity: Bool
+        liveActivity: Bool,
+        chrome: IslandChromeStyle = .notch
     ) -> NSSize {
-        let height = compactBodyHeight(for: screen)
-        if screen.isNotchedDisplay {
-            let wings = liveActivity ? 2 * liveWingWidth : 0
-            return NSSize(width: screen.notchWidth + wings, height: height)
+        let height = compactBodyHeight(for: screen, chrome: chrome)
+        switch chrome {
+        case .dynamicIsland:
+            let width = liveActivity ? dynamicIslandLiveWidth : dynamicIslandIdleWidth
+            return NSSize(width: width, height: height)
+        case .notch:
+            if screen.isNotchedDisplay {
+                let wings = liveActivity ? 2 * liveWingWidth : 0
+                return NSSize(width: screen.notchWidth + wings, height: height)
+            }
+            let body = liveActivity ? notchWidthFallback + 2 * liveWingWidth : notchWidthFallback
+            return NSSize(width: body, height: height)
         }
-        return NSSize(width: nonNotchCompactWidth, height: height)
     }
 
-    /// Window frame for the compact island, including a small idle hover slop on notched displays.
+    /// Window frame for the compact island, including a small idle hover slop.
     public static func compactPanelSize(
         for screen: ScreenGeometry,
-        liveActivity: Bool = false
+        liveActivity: Bool = false,
+        chrome: IslandChromeStyle = .notch
     ) -> NSSize {
-        let visual = compactVisualSize(for: screen, liveActivity: liveActivity)
+        let visual = compactVisualSize(for: screen, liveActivity: liveActivity, chrome: chrome)
+        if chrome == .dynamicIsland {
+            return NSSize(
+                width: visual.width + 2 * dynamicIslandHoverSlop,
+                height: visual.height + 2 * dynamicIslandHoverSlop
+            )
+        }
         if screen.isNotchedDisplay && !liveActivity {
             return NSSize(
                 width: visual.width + 2 * idleHoverSlop,
@@ -89,33 +131,45 @@ public enum NotchLayout {
         return visual
     }
 
-    public static func expandedPanelSize(for screen: ScreenGeometry) -> NSSize {
-        let clearance = compactBodyHeight(for: screen)
+    public static func expandedPanelSize(
+        for screen: ScreenGeometry,
+        chrome: IslandChromeStyle = .notch
+    ) -> NSSize {
+        let clearance = compactBodyHeight(for: screen, chrome: chrome)
         let width = MorganizerTheme.Size.expandedHubWidth
         let height = clearance + MorganizerTheme.Size.expandedHubHeight
         return NSSize(width: width, height: height)
     }
 
-    /// Positions the island centered on the display top edge (`screen.frame.maxY`).
+    /// Positions the island centered on the display. Notch chrome is flush with `screen.frame.maxY`.
+    /// Dynamic Island chrome floats `dynamicIslandTopMargin` below the top edge.
     public static func frame(
         for panelSize: NSSize,
         expanded: Bool,
-        screen: ScreenGeometry
+        screen: ScreenGeometry,
+        chrome: IslandChromeStyle = .notch
     ) -> NSRect {
-        let nudge: CGFloat = 0
         let x = screen.frame.midX - panelSize.width / 2
-        let y = screen.frame.maxY - panelSize.height - nudge
+        let margin = topMargin(for: chrome)
+        let hoverLift = (chrome == .dynamicIsland && !expanded) ? dynamicIslandHoverSlop : 0
+        let y = screen.frame.maxY - panelSize.height - margin + hoverLift
         return NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height)
     }
 
     public static func metrics(
         for panelSize: NSSize,
         expanded: Bool,
-        screen: NSScreen? = NSScreen.main
+        screen: NSScreen? = NSScreen.main,
+        chrome: IslandChromeStyle = .notch
     ) -> NSRect {
         guard let screen else {
             return NSRect(origin: .zero, size: panelSize)
         }
-        return frame(for: panelSize, expanded: expanded, screen: ScreenGeometry(screen: screen))
+        return frame(
+            for: panelSize,
+            expanded: expanded,
+            screen: ScreenGeometry(screen: screen),
+            chrome: chrome
+        )
     }
 }

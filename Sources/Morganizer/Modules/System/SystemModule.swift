@@ -6,6 +6,8 @@ public final class SystemModule: MorganizerModule {
     public let title = "System"
     public let systemImage = "gauge.with.dots.needle.67percent"
     @Published public var isEnabled = true
+    public var showsCompactLiveActivity: Bool { preventSleepEnabled || keyboardCleaningActive }
+    public var compactLiveActivityRank: Int { 10 }
 
     @Published private(set) var metrics = SystemMetricsSnapshot.idle
     @Published private(set) var preventSleepEnabled = false
@@ -88,6 +90,14 @@ public final class SystemModule: MorganizerModule {
 
     public func compactContent() -> some View {
         SystemCompactView(module: self)
+    }
+
+    public func compactLiveLeading() -> some View {
+        SystemCompactLiveLeading(module: self)
+    }
+
+    public func compactLiveTrailing() -> some View {
+        SystemCompactLiveTrailing(module: self)
     }
 
     public func expandedContent() -> some View {

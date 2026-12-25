@@ -22,6 +22,61 @@ struct MediaCompactView: View {
     }
 }
 
+struct MediaCompactLiveLeading: View {
+    @ObservedObject var module: MediaModule
+
+    var body: some View {
+        MediaArtwork(image: module.artwork, size: 18, radius: 4) {
+            Image(systemName: "music.note")
+                .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct MediaCompactLiveTrailing: View {
+    @ObservedObject var module: MediaModule
+
+    var body: some View {
+        if module.nowPlaying.isPlaying {
+            MediaEqualizerBars()
+        } else {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.88))
+                .accessibilityLabel("Paused")
+        }
+    }
+}
+
+struct MediaEqualizerBars: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.14, paused: reduceMotion)) { timeline in
+            let phase = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<3, id: \.self) { index in
+                    Capsule()
+                        .fill(Color.white.opacity(0.86))
+                        .frame(width: 2.5, height: barHeight(index: index, phase: phase))
+                }
+            }
+            .frame(width: 14, height: 14)
+        }
+        .accessibilityLabel("Playing")
+    }
+
+    private func barHeight(index: Int, phase: TimeInterval) -> CGFloat {
+        if reduceMotion {
+            return [7, 11, 8][index]
+        }
+        let wave = sin(phase * 6.2 + Double(index) * 1.3)
+        return 5 + CGFloat((wave + 1) / 2) * 8
+    }
+}
+
 struct MediaExpandedView: View {
     @ObservedObject var module: MediaModule
 

@@ -46,8 +46,10 @@ public enum MorganizerTheme {
         public static let iconButton: CGFloat = 28
 
         public static var compactPanelSize: NSSize {
-            NotchLayout.compactPanelSize(
-                for: NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+            let screen = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+            return NotchLayout.compactPanelSize(
+                for: screen,
+                chrome: NotchLayout.chromeStyle(setting: .automatic, screen: screen)
             )
         }
     }
@@ -60,6 +62,16 @@ public enum MorganizerTheme {
     public static let panelCollapseDelay: TimeInterval = 0.42
     public static let hoverEnterDelay: TimeInterval = 0.16
     public static let hoverExitGrace: TimeInterval = 0.15
+
+    public static var dynamicIslandRim: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: Color.white.opacity(0.16), location: 0),
+                .init(color: ColorToken.hubRim, location: 1)
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+    }
 
     public static var hubBorder: LinearGradient {
         LinearGradient(

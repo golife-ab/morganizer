@@ -8,7 +8,7 @@ public final class FocusModule: MorganizerModule {
     public let systemImage = "timer"
     @Published public var isEnabled = true
     public var showsCompactLiveActivity: Bool { phase == .running }
-    public var compactLiveActivityRank: Int { 20 }
+    public var compactLiveActivityRank: Int { 30 }
 
     @Published private(set) var selectedPreset: FocusTimerPreset
     @Published private(set) var phase: FocusRunPhase = .idle
@@ -56,6 +56,17 @@ public final class FocusModule: MorganizerModule {
     }
 
     public func compactContent() -> some View {
+        FocusCompactView(module: self)
+    }
+
+    public func compactLiveLeading() -> some View {
+        Image(systemName: "timer")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            .accessibilityHidden(true)
+    }
+
+    public func compactLiveTrailing() -> some View {
         FocusCompactView(module: self)
     }
 

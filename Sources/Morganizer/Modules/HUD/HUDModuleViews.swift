@@ -26,16 +26,39 @@ struct HUDCompactView: View {
     }
 
     private var volumeIcon: String {
-        if volume.isMuted || volume.effectivePercent == 0 {
-            return "speaker.slash.fill"
+        HUDCompactFormatting.volumeIcon(volume)
+    }
+}
+
+struct HUDCompactLiveLeading: View {
+    @ObservedObject var module: HUDModule
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: HUDCompactFormatting.volumeIcon(module.volume))
+                .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                .font(.system(size: 10, weight: .semibold))
+            Text(HUDCompactFormatting.percentText(module.volume))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
         }
-        if volume.effectivePercent < 35 {
-            return "speaker.wave.1.fill"
+        .accessibilityLabel("Volume")
+    }
+}
+
+struct HUDCompactLiveTrailing: View {
+    @ObservedObject var module: HUDModule
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "sun.max.fill")
+                .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                .font(.system(size: 10, weight: .semibold))
+            Text(HUDCompactFormatting.percentText(module.brightness))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
         }
-        if volume.effectivePercent < 70 {
-            return "speaker.wave.2.fill"
-        }
-        return "speaker.wave.3.fill"
+        .accessibilityLabel("Brightness")
     }
 }
 
@@ -50,6 +73,19 @@ enum HUDCompactFormatting {
 
     static func oneLineSummary(volume: HUDVolumeSnapshot, brightness: HUDBrightnessSnapshot) -> String {
         "\(percentText(volume)) · \(percentText(brightness))"
+    }
+
+    static func volumeIcon(_ volume: HUDVolumeSnapshot) -> String {
+        if volume.isMuted || volume.effectivePercent == 0 {
+            return "speaker.slash.fill"
+        }
+        if volume.effectivePercent < 35 {
+            return "speaker.wave.1.fill"
+        }
+        if volume.effectivePercent < 70 {
+            return "speaker.wave.2.fill"
+        }
+        return "speaker.wave.3.fill"
     }
 }
 

@@ -289,6 +289,7 @@ final class SystemModuleTests: XCTestCase {
         XCTAssertTrue(sleep.isHeld)
         XCTAssertEqual(sleep.acquireCount, 1)
         XCTAssertTrue(module.showsCompactStatus)
+        XCTAssertTrue(module.showsCompactLiveActivity)
         XCTAssertEqual(module.compactStatusText, "Awake")
 
         module.setPreventSleepEnabled(false)
@@ -463,10 +464,12 @@ final class SystemModuleTests: XCTestCase {
     func testCompactStaysQuietUntilToggleActive() {
         let (module, _, _, _, _) = makeModule()
         XCTAssertFalse(module.showsCompactStatus)
+        XCTAssertFalse(module.showsCompactLiveActivity)
         XCTAssertNil(module.compactStatusText)
         module.setPreventSleepEnabled(true)
         module.setKeyboardCleaningEnabled(true)
         XCTAssertEqual(module.compactStatusText, "Awake · Keys 5s")
+        XCTAssertTrue(module.showsCompactLiveActivity)
         module.stop()
     }
 }

@@ -4,7 +4,7 @@ struct SettingsRootView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var registry: ModuleRegistry
 
-    static let size = CGSize(width: 600, height: 408)
+    static let size = CGSize(width: 600, height: 468)
     @State private var selection = "general"
 
     var body: some View {
@@ -60,6 +60,16 @@ private struct GeneralSettingsTab: View {
                         try? LaunchAtLogin.setEnabled(value)
                     }
                 Toggle("Show menu bar icon", isOn: $settings.showMenuBarItem)
+            }
+            Section("Island") {
+                Picker("Island style", selection: $settings.islandStyle) {
+                    ForEach(IslandStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                Text("Automatic uses the camera notch when the display has one, and a floating capsule on other displays.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("Keyboard shortcut") {
                 LabeledContent("Toggle island") {
