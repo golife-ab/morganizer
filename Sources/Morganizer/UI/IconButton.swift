@@ -16,14 +16,16 @@ public struct IconButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
                 .frame(width: MorganizerTheme.Size.iconButton, height: MorganizerTheme.Size.iconButton)
-                .background(
+                .background {
                     RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                        .fill(isHovering ? MorganizerTheme.ColorToken.tabSelected : .clear)
-                )
+                        .fill(isHovering ? MorganizerTheme.ColorToken.hoverFill : .clear)
+                }
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .accessibilityLabel(accessibilityLabel)
+        .animation(.easeOut(duration: 0.16), value: isHovering)
     }
 }

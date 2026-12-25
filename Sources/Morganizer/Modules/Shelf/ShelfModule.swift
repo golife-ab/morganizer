@@ -9,6 +9,8 @@ public final class ShelfModule: MorganizerModule {
     @Published public var isEnabled = true
     @Published private(set) var items: [ShelfItem] = []
     @Published var isDropTargeted = false
+    public var showsCompactLiveActivity: Bool { isDropTargeted }
+    public var compactLiveActivityRank: Int { 50 }
 
     private let persistence: ShelfPersistence
     private let quickLook = ShelfQuickLookPresenter()
@@ -47,6 +49,15 @@ public final class ShelfModule: MorganizerModule {
 
     public func settingsContent() -> some View {
         ShelfSettingsView()
+    }
+
+    public func setCompactDropTargeted(_ targeted: Bool) {
+        isDropTargeted = targeted
+    }
+
+    public func acceptCompactDrop(providers: [NSItemProvider]) -> Bool {
+        acceptDrop(providers: providers)
+        return true
     }
 
     func url(for item: ShelfItem) -> URL {

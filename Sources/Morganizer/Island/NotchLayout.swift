@@ -1,10 +1,13 @@
 import AppKit
 
 public enum NotchLayout {
-    public static let wingWidth: CGFloat = 88
-    public static let nonNotchCompactWidth: CGFloat = 240
-    public static let compactMinBodyHeight: CGFloat = 34
+    public static let liveWingWidth: CGFloat = 48
+    public static let nonNotchCompactWidth: CGFloat = 196
+    public static let nonNotchCompactHeight: CGFloat = 32
+    public static let compactMinBodyHeight: CGFloat = 32
     public static let notchWidthFallback: CGFloat = 188
+    public static let idleHoverSlop: CGFloat = 8
+    public static let idleHoverBottomSlop: CGFloat = 6
 
     public struct ScreenGeometry {
         public let frame: CGRect
@@ -55,20 +58,39 @@ public enum NotchLayout {
     }
 
     public static func compactBodyHeight(for screen: ScreenGeometry) -> CGFloat {
-        max(screen.notchHeight, compactMinBodyHeight)
+        screen.isNotchedDisplay ? screen.notchHeight : nonNotchCompactHeight
     }
 
-    public static func compactPanelSize(for screen: ScreenGeometry) -> NSSize {
+    /// Visible compact chrome. Idle notched islands match the hardware notch exactly.
+    public static func compactVisualSize(
+        for screen: ScreenGeometry,
+        liveActivity: Bool
+    ) -> NSSize {
         let height = compactBodyHeight(for: screen)
         if screen.isNotchedDisplay {
-            let width = screen.notchWidth + 2 * wingWidth
-            return NSSize(width: width, height: height)
+            let wings = liveActivity ? 2 * liveWingWidth : 0
+            return NSSize(width: screen.notchWidth + wings, height: height)
         }
         return NSSize(width: nonNotchCompactWidth, height: height)
     }
 
+    /// Window frame for the compact island, including a small idle hover slop on notched displays.
+    public static func compactPanelSize(
+        for screen: ScreenGeometry,
+        liveActivity: Bool = false
+    ) -> NSSize {
+        let visual = compactVisualSize(for: screen, liveActivity: liveActivity)
+        if screen.isNotchedDisplay && !liveActivity {
+            return NSSize(
+                width: visual.width + 2 * idleHoverSlop,
+                height: visual.height + idleHoverBottomSlop
+            )
+        }
+        return visual
+    }
+
     public static func expandedPanelSize(for screen: ScreenGeometry) -> NSSize {
-        let clearance = max(screen.notchHeight, compactMinBodyHeight)
+        let clearance = compactBodyHeight(for: screen)
         let width = MorganizerTheme.Size.expandedHubWidth
         let height = clearance + MorganizerTheme.Size.expandedHubHeight
         return NSSize(width: width, height: height)

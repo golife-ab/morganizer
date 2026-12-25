@@ -117,6 +117,33 @@ final class HUDModuleTests: XCTestCase {
         _ = module.expandedContent()
     }
 
+    func testOverlayActivatesAfterVolumeChange() {
+        let volume = MockVolumeController()
+        let brightness = MockBrightnessController()
+        let module = HUDModule(
+            volumeController: volume,
+            brightnessController: brightness,
+            pollInterval: 10_000
+        )
+        module.start()
+        let primed = expectation(description: "initial snapshot")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            XCTAssertFalse(module.showsCompactLiveActivity)
+            primed.fulfill()
+        }
+        wait(for: [primed], timeout: 2)
+
+        volume.snapshotValue = HUDVolumeSnapshot(scalar: 0.2, isMuted: false, canControl: true)
+        module.refresh()
+        let changed = expectation(description: "overlay after change")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            XCTAssertTrue(module.showsCompactLiveActivity)
+            changed.fulfill()
+        }
+        wait(for: [changed], timeout: 2)
+        module.stop()
+    }
+
     func testHUDVolumeSnapshotDisplayPercent() {
         let snap = HUDVolumeSnapshot(scalar: 0.456, isMuted: false, canControl: true)
         XCTAssertEqual(snap.displayPercent, 46)

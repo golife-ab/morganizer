@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct IslandRootView: View {
     @ObservedObject var viewModel: IslandViewModel
@@ -7,9 +8,13 @@ struct IslandRootView: View {
     let onOpenSettings: () -> Void
     @State private var selectedModuleID: String?
 
+    private var seamlessIdle: Bool {
+        screenGeometry.isNotchedDisplay && !viewModel.expanded && !viewModel.compactLiveActivity
+    }
+
     private var chromeHeight: CGFloat {
         if viewModel.expanded {
-            return max(screenGeometry.notchHeight, NotchLayout.compactMinBodyHeight)
+            return NotchLayout.compactBodyHeight(for: screenGeometry)
                 + MorganizerTheme.Size.expandedHubHeight
         }
         return NotchLayout.compactBodyHeight(for: screenGeometry)
@@ -19,31 +24,56 @@ struct IslandRootView: View {
         if viewModel.expanded {
             return MorganizerTheme.Size.expandedHubWidth
         }
-        if screenGeometry.isNotchedDisplay {
-            return screenGeometry.notchWidth + 2 * NotchLayout.wingWidth
-        }
-        return NotchLayout.nonNotchCompactWidth
+        return NotchLayout.compactVisualSize(
+            for: screenGeometry,
+            liveActivity: viewModel.compactLiveActivity
+        ).width
+    }
+
+    private var expansionAnimation: Animation {
+        viewModel.expanded ? MorganizerTheme.openSpring : MorganizerTheme.closeSpring
     }
 
     var body: some View {
-        NotchChrome(expanded: viewModel.expanded, screen: screenGeometry) {
-            Group {
-                if viewModel.expanded {
-                    expandedHub
-                } else {
-                    compactIsland
+        ZStack(alignment: .top) {
+            Color.clear
+            NotchChrome(
+                expanded: viewModel.expanded,
+                liveActivity: viewModel.compactLiveActivity,
+                seamlessIdle: seamlessIdle
+            ) {
+                Group {
+                    if viewModel.expanded {
+                        IslandExpandedHub(
+                            viewModel: viewModel,
+                            registry: registry,
+                            screenGeometry: screenGeometry,
+                            selectedModuleID: $selectedModuleID,
+                            onOpenSettings: onOpenSettings
+                        )
+                        .transition(hubTransition)
+                    } else {
+                        compactIsland
+                            .transition(.opacity)
+                    }
                 }
             }
-            .animation(MorganizerTheme.spring, value: viewModel.expanded)
+            .frame(width: chromeWidth, height: chromeHeight, alignment: .top)
         }
-        .frame(width: chromeWidth, height: chromeHeight, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .contentShape(Rectangle())
+        .preferredColorScheme(.dark)
+        .animation(expansionAnimation, value: viewModel.expanded)
+        .animation(MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
         .onHover { hovering in
             if hovering {
                 viewModel.hoverEntered()
             } else {
                 viewModel.hoverExited()
             }
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: compactDropTargeted) { providers in
+            handleCompactDrop(providers)
         }
         .onChange(of: registry.modules.count) { _, _ in
             syncSelection()
@@ -54,8 +84,28 @@ struct IslandRootView: View {
         .onAppear { syncSelection() }
     }
 
+    private var hubTransition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top)),
+            removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
+        )
+    }
+
     private var enabledModuleIDs: [String] {
         registry.enabledModules().map(\.id)
+    }
+
+    private var compactDropTargeted: Binding<Bool> {
+        Binding(
+            get: { viewModel.compactLiveActivity && liveModule?.id != nil && shelfDropActive },
+            set: { targeted in
+                registry.enabledModules().forEach { $0.setCompactDropTargeted(targeted) }
+            }
+        )
+    }
+
+    private var shelfDropActive: Bool {
+        registry.enabledModules().contains { $0.showsCompactLiveActivity && $0.compactLiveActivityRank >= 50 }
     }
 
     private var compactIsland: some View {
@@ -73,24 +123,44 @@ struct IslandRootView: View {
     private var notchedCompact: some View {
         let bodyHeight = NotchLayout.compactBodyHeight(for: screenGeometry)
         return HStack(spacing: 0) {
-            leftWing(height: bodyHeight)
+            if viewModel.compactLiveActivity {
+                liveWing(alignment: .center) {
+                    Image(systemName: liveModule?.systemImage ?? "circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MorganizerTheme.ColorToken.accent)
+                }
+            }
             Color.clear
                 .frame(width: screenGeometry.notchWidth)
-            rightWing(height: bodyHeight)
+            if viewModel.compactLiveActivity {
+                liveWing(alignment: .center) {
+                    liveModule?.compactContentErased()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
         }
-        .frame(height: bodyHeight, alignment: .bottom)
-        .padding(.top, max(0, screenGeometry.notchHeight - bodyHeight))
+        .frame(height: bodyHeight, alignment: .center)
+    }
+
+    private func liveWing<Content: View>(
+        alignment: Alignment,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .frame(width: NotchLayout.liveWingWidth, height: NotchLayout.compactBodyHeight(for: screenGeometry), alignment: alignment)
+            .clipped()
     }
 
     private var plainCompact: some View {
         HStack(spacing: MorganizerTheme.Spacing.sm) {
             leadingModuleIcon
-            if let module = activeModule {
+            if let module = liveModule ?? activeModule {
                 module.compactContentErased()
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text("Morganizer")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
@@ -98,121 +168,17 @@ struct IslandRootView: View {
         .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry))
     }
 
-    private func leftWing(height: CGFloat) -> some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            leadingModuleIcon
-        }
-        .frame(width: NotchLayout.wingWidth, height: height, alignment: .center)
-    }
-
-    private func rightWing(height: CGFloat) -> some View {
-        HStack(spacing: MorganizerTheme.Spacing.xs) {
-            if let module = activeModule {
-                module.compactContentErased()
-                    .lineLimit(1)
-            } else {
-                Text("Morganizer")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-        }
-        .padding(.horizontal, MorganizerTheme.Spacing.sm)
-        .frame(width: NotchLayout.wingWidth, height: height, alignment: .center)
-    }
-
     private var leadingModuleIcon: some View {
-        Image(systemName: activeModule?.systemImage ?? "square.grid.2x2")
-            .font(.system(size: 14, weight: .semibold))
+        Image(systemName: (liveModule ?? activeModule)?.systemImage ?? "square.grid.2x2")
+            .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(MorganizerTheme.ColorToken.accent)
     }
 
-    private var expandedHub: some View {
-        VStack(spacing: MorganizerTheme.Spacing.sm) {
-            Color.clear
-                .frame(height: max(screenGeometry.notchHeight, NotchLayout.compactMinBodyHeight))
-            headerBar
-            innerSurface
-                .frame(maxHeight: .infinity)
+    private var liveModule: (any MorganizerModule)? {
+        if let id = viewModel.compactLiveModuleID {
+            return registry.enabledModules().first(where: { $0.id == id })
         }
-        .padding(.horizontal, MorganizerTheme.Spacing.lg)
-        .padding(.bottom, MorganizerTheme.Spacing.lg)
-    }
-
-    private var headerBar: some View {
-        let modules = registry.enabledModules()
-        return HStack(spacing: MorganizerTheme.Spacing.xxs) {
-            if !modules.isEmpty {
-                ForEach(modules, id: \.id) { module in
-                    moduleTab(module)
-                }
-            }
-            IconButton(systemImage: "gearshape", accessibilityLabel: "Settings") {
-                onOpenSettings()
-            }
-            IconButton(systemImage: "chevron.up", accessibilityLabel: "Collapse") {
-                viewModel.collapse()
-            }
-        }
-    }
-
-    private func moduleTab(_ module: any MorganizerModule) -> some View {
-        let selected = selectedModuleID == module.id
-        return Button {
-            selectedModuleID = module.id
-        } label: {
-            HStack(spacing: MorganizerTheme.Spacing.xxs) {
-                Image(systemName: module.systemImage)
-                    .font(.system(size: 11.5, weight: .semibold))
-                Text(module.title)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(selected ? MorganizerTheme.ColorToken.tabSelected : .clear)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var innerSurface: some View {
-        let modules = registry.enabledModules()
-        Group {
-            if modules.isEmpty {
-                emptyState
-            } else if let module = activeModule {
-                module.expandedContentErased()
-            } else {
-                emptyState
-            }
-        }
-        .padding(MorganizerTheme.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.innerSurface, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.islandInnerSurface)
-        )
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: MorganizerTheme.Spacing.md) {
-            Image(systemName: "puzzlepiece.extension")
-                .font(.system(size: 32))
-                .foregroundStyle(MorganizerTheme.ColorToken.accent)
-            Text("Welcome to Morganizer")
-                .font(.headline)
-                .foregroundStyle(.white)
-            Text("Enable modules in Settings to populate the island.")
-                .font(.subheadline)
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        return IslandController.liveCompactModule(in: registry.enabledModules())
     }
 
     private var activeModule: (any MorganizerModule)? {
@@ -221,6 +187,17 @@ struct IslandRootView: View {
             return module
         }
         return registry.enabledModules().first
+    }
+
+    private func handleCompactDrop(_ providers: [NSItemProvider]) -> Bool {
+        let accepted = registry.enabledModules().contains { $0.acceptCompactDrop(providers: providers) }
+        if accepted {
+            if let live = IslandController.liveCompactModule(in: registry.enabledModules()) {
+                selectedModuleID = live.id
+            }
+            viewModel.compactTapped()
+        }
+        return accepted
     }
 
     private func syncSelection() {

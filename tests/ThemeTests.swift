@@ -21,11 +21,23 @@ final class ThemeTests: XCTestCase {
     func testIslandCornerRadii() {
         XCTAssertLessThan(MorganizerTheme.Radius.compactBottom, MorganizerTheme.Radius.expandedBottom)
         XCTAssertEqual(MorganizerTheme.Radius.innerSurface, 16)
+        XCTAssertLessThan(MorganizerTheme.Radius.compactTop, MorganizerTheme.Radius.expandedTop)
     }
 
     func testTimingConstants() {
-        XCTAssertEqual(MorganizerTheme.hoverEnterDelay, 0.12, accuracy: 0.001)
-        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.28, accuracy: 0.001)
-        XCTAssertEqual(MorganizerTheme.panelCollapseDelay, 0.32, accuracy: 0.001)
+        XCTAssertEqual(MorganizerTheme.hoverEnterDelay, 0.10, accuracy: 0.001)
+        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.48, accuracy: 0.001)
+        XCTAssertEqual(MorganizerTheme.panelCollapseDelay, 0.42, accuracy: 0.001)
+    }
+
+    func testSpringTokensMatchOpenAndCloseFeel() {
+        XCTAssertEqual(MorganizerTheme.hoverExitGrace, 0.48, accuracy: 0.001)
+        XCTAssertGreaterThan(MorganizerTheme.panelCollapseDelay, 0.30)
+    }
+
+    func testGlassTokensStayTranslucent() {
+        XCTAssertGreaterThan(MorganizerTheme.Size.compactPillMinWidth, 160)
+        XCTAssertLessThanOrEqual(MorganizerTheme.Size.compactPillMinWidth, 220)
+        XCTAssertEqual(MorganizerTheme.Size.compactPillHeight, 32)
     }
 }

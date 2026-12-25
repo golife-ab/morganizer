@@ -141,6 +141,27 @@ final class MediaModuleTests: XCTestCase {
         _ = module.expandedContent()
         _ = module.settingsContent()
     }
+
+    func testLiveCompactActivityOnlyWhilePlaying() {
+        let apps = MockPlaybackAppRunning()
+        apps.runningClients = [.music]
+        let runner = MockScriptRunner(responses: [
+            "Music": "Live\tBand\tSet\tplaying"
+        ])
+        let module = MediaModule(
+            probe: NowPlayingProbe(runner: runner, appRunning: apps),
+            pollInterval: 10_000
+        )
+        XCTAssertFalse(module.showsCompactLiveActivity)
+        let done = expectation(description: "playing published")
+        module.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            XCTAssertTrue(module.nowPlaying.isPlaying)
+            XCTAssertTrue(module.showsCompactLiveActivity)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 2)
+    }
 }
 
 final class PlaybackClientTests: XCTestCase {

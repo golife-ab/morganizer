@@ -5,6 +5,10 @@ import Foundation
 public final class IslandViewModel: ObservableObject {
     @Published public private(set) var expanded = false
     @Published public private(set) var pinnedOpen = false
+    @Published public private(set) var compactLiveActivity = false
+    @Published public private(set) var compactLiveModuleID: String?
+
+    public var onWillExpand: (() -> Void)?
 
     private var hoverEnterWorkItem: DispatchWorkItem?
     private var hoverExitWorkItem: DispatchWorkItem?
@@ -25,13 +29,17 @@ public final class IslandViewModel: ObservableObject {
         cancelHoverTimers()
     }
 
+    public func setCompactLiveActivity(_ active: Bool, moduleID: String?) {
+        compactLiveActivity = active
+        compactLiveModuleID = active ? moduleID : nil
+    }
+
     public func toggleExpanded() {
         cancelHoverTimers()
         if expanded {
             collapse()
         } else {
-            expanded = true
-            pinnedOpen = true
+            expand(pinned: true)
         }
     }
 
@@ -43,7 +51,7 @@ public final class IslandViewModel: ObservableObject {
         hoverEnterWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.expanded else { return }
-            self.expanded = true
+            self.expand(pinned: false)
         }
         hoverEnterWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + MorganizerTheme.hoverEnterDelay, execute: work)
@@ -65,8 +73,7 @@ public final class IslandViewModel: ObservableObject {
     /// Compact chrome tapped — expand and pin.
     public func compactTapped() {
         cancelHoverTimers()
-        expanded = true
-        pinnedOpen = true
+        expand(pinned: true)
     }
 
     public func togglePinned() {
@@ -82,6 +89,12 @@ public final class IslandViewModel: ObservableObject {
         cancelHoverTimers()
         expanded = false
         pinnedOpen = false
+    }
+
+    private func expand(pinned: Bool) {
+        onWillExpand?()
+        expanded = true
+        pinnedOpen = pinned
     }
 
     private func cancelHoverTimers() {

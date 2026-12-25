@@ -119,4 +119,13 @@ final class ShelfModuleTests: XCTestCase {
         _ = module.expandedContent()
         _ = module.settingsContent()
     }
+
+    func testLiveCompactActivityWhileDropTargeted() {
+        let module = ShelfModule(persistence: ShelfPersistence(shelfRootURL: FileManager.default.temporaryDirectory))
+        XCTAssertFalse(module.showsCompactLiveActivity)
+        module.setCompactDropTargeted(true)
+        XCTAssertTrue(module.showsCompactLiveActivity)
+        module.setCompactDropTargeted(false)
+        XCTAssertFalse(module.showsCompactLiveActivity)
+    }
 }

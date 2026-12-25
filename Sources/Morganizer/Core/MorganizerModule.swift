@@ -1,3 +1,5 @@
+import Combine
+import Foundation
 import SwiftUI
 
 /// Feature modules conform to this contract; Core owns registration and settings keys.
@@ -6,6 +8,13 @@ public protocol MorganizerModule: AnyObject, ObservableObject {
     var title: String { get }
     var systemImage: String { get }
     var isEnabled: Bool { get set }
+
+    /// True when compact wings should slide out beside a hardware notch.
+    var showsCompactLiveActivity: Bool { get }
+    /// Higher ranks win when more than one module is live.
+    var compactLiveActivityRank: Int { get }
+    /// Type-erased change stream so Island can observe existential modules.
+    var changePublisher: AnyPublisher<Void, Never> { get }
 
     associatedtype CompactBody: View
     associatedtype ExpandedBody: View
@@ -17,9 +26,20 @@ public protocol MorganizerModule: AnyObject, ObservableObject {
 
     func start()
     func stop()
+    func setCompactDropTargeted(_ targeted: Bool)
+    func acceptCompactDrop(providers: [NSItemProvider]) -> Bool
 }
 
 public extension MorganizerModule {
+    var showsCompactLiveActivity: Bool { false }
+    var compactLiveActivityRank: Int { 0 }
+
+    var changePublisher: AnyPublisher<Void, Never> {
+        objectWillChange
+            .map { _ in () }
+            .eraseToAnyPublisher()
+    }
+
     @ViewBuilder func settingsContent() -> EmptyView {
         EmptyView()
     }
@@ -34,5 +54,11 @@ public extension MorganizerModule {
 
     func settingsContentErased() -> AnyView {
         AnyView(settingsContent())
+    }
+
+    func setCompactDropTargeted(_ targeted: Bool) {}
+
+    func acceptCompactDrop(providers: [NSItemProvider]) -> Bool {
+        false
     }
 }

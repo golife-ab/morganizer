@@ -7,6 +7,8 @@ public final class MediaModule: MorganizerModule {
     public let title = "Media"
     public let systemImage = "music.note"
     @Published public var isEnabled = true
+    public var showsCompactLiveActivity: Bool { nowPlaying.isPlaying }
+    public var compactLiveActivityRank: Int { 30 }
 
     @Published private(set) var nowPlaying = NowPlayingSnapshot.idle
     @Published private(set) var outputDevices: [AudioOutputDevice] = []
