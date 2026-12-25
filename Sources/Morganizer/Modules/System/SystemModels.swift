@@ -88,12 +88,15 @@ public enum SystemCPUMath {
 
 public enum SystemMemoryMath {
     public static func usedBytes(
-        activePages: UInt64,
+        internalPages: UInt64,
+        purgeablePages: UInt64,
         wiredPages: UInt64,
         compressorPages: UInt64,
         pageSize: UInt64
     ) -> UInt64 {
-        (activePages + wiredPages + compressorPages) * pageSize
+        // App memory excludes purgeable pages and file-backed cache.
+        let appPages = internalPages - min(internalPages, purgeablePages)
+        return (appPages + wiredPages + compressorPages) * pageSize
     }
 
     public static func usedFraction(usedBytes: UInt64, totalBytes: UInt64) -> Double {

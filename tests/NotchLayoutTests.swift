@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import MorganizerLib
 
@@ -70,6 +71,22 @@ final class NotchLayoutTests: XCTestCase {
         XCTAssertEqual(visual.width, geometry.notchWidth)
         XCTAssertEqual(visual.height, geometry.notchHeight)
         XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry), geometry.notchHeight)
+    }
+
+    func testExpandedSilhouetteLeavesEarsAndBottomCornersClear() {
+        let screen = NotchLayout.ScreenGeometry(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 37)
+        let size = NotchLayout.expandedPanelSize(for: screen)
+        let ear = MorganizerTheme.Radius.expandedTop
+        let path = NotchShape(topCornerRadius: ear, bottomCornerRadius: MorganizerTheme.Radius.expandedBottom)
+            .path(in: CGRect(origin: .zero, size: size))
+
+        for x in [ear + 1, size.width - ear - 1] {
+            XCTAssertTrue(path.contains(CGPoint(x: x, y: screen.notchHeight)))
+            XCTAssertFalse(path.contains(CGPoint(x: x, y: size.height - 1)))
+        }
+        XCTAssertFalse(path.contains(CGPoint(x: ear - 1, y: size.height / 2)))
+        XCTAssertTrue(path.contains(CGPoint(x: size.width / 2, y: size.height - 1)))
+        XCTAssertEqual(size.height, screen.notchHeight + MorganizerTheme.Size.expandedHubHeight)
     }
 
     func testNotchedIdlePanelAddsHoverSlopWithoutChangingVisual() {

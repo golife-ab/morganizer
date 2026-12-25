@@ -2,12 +2,12 @@ import Foundation
 
 public enum PlaybackClient: String, CaseIterable, Equatable, Sendable {
     case music
-    case spotify
+    case streaming
 
     public var bundleIdentifier: String {
         switch self {
         case .music: return "com.apple.Music"
-        case .spotify: return "com.spotify.client"
+        case .streaming: return "com.spotify.client"
         }
     }
 }

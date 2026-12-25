@@ -36,27 +36,29 @@ struct SystemExpandedView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             }
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var gaugeRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.lg) {
+        HStack(spacing: MorganizerTheme.Spacing.md) {
             SystemRingGauge(
                 title: "CPU",
+                color: .mint,
                 fraction: module.metrics.cpuFraction,
                 percentText: module.metrics.cpuReady ? "\(module.metrics.cpuPercent)%" : "—",
                 detail: cpuDetail
             )
             SystemRingGauge(
                 title: "MEM",
+                color: .cyan,
                 fraction: module.metrics.memoryFraction,
                 percentText: "\(module.metrics.memoryPercent)%",
                 detail: memoryDetail
             )
             SystemRingGauge(
                 title: "DISK",
+                color: .orange,
                 fraction: module.metrics.diskFraction,
                 percentText: "\(module.metrics.diskPercent)%",
                 detail: diskDetail
@@ -81,22 +83,32 @@ struct SystemExpandedView: View {
 
     private var toggleRow: some View {
         HStack(spacing: MorganizerTheme.Spacing.md) {
-            SystemToggleChip(
-                title: "Prevent Sleep",
-                systemImage: "moon.zzz.fill",
-                isOn: module.preventSleepEnabled
-            ) {
-                module.togglePreventSleep()
-            }
-            SystemToggleChip(
-                title: "Keyboard Cleaning",
-                systemImage: "keyboard",
-                isOn: module.keyboardCleaningActive
-            ) {
-                module.toggleKeyboardCleaning()
-            }
-            Spacer(minLength: 0)
+            systemToggle("Prevent Sleep", icon: "moon.zzz.fill", isOn: Binding(
+                get: { module.preventSleepEnabled },
+                set: module.setPreventSleepEnabled
+            ))
+            systemToggle("Keyboard Cleaning", icon: "keyboard", isOn: Binding(
+                get: { module.keyboardCleaningActive },
+                set: module.setKeyboardCleaningEnabled
+            ))
         }
+    }
+
+    private func systemToggle(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: MorganizerTheme.Spacing.sm) {
+                Image(systemName: icon)
+                    .foregroundStyle(isOn.wrappedValue ? MorganizerTheme.ColorToken.accent : .white)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+        }
+        .toggleStyle(.switch)
+        .padding(.horizontal, MorganizerTheme.Spacing.lg)
+        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
+        .morganizerGlassCard(interactive: true)
     }
 
     private var keyboardUnlockRow: some View {
@@ -142,17 +154,19 @@ struct SystemExpandedView: View {
     }
 
     private var accessibilityPrompt: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xs) {
-            Text("Keyboard Cleaning needs Accessibility access so Morganizer can ignore key presses while you wipe the keys. Mouse clicks still work, and the lock always times out.")
-                .font(.system(size: 11))
+        HStack(spacing: MorganizerTheme.Spacing.md) {
+            Text("Allow Accessibility to temporarily block key presses. Mouse clicks still work.")
+                .font(.system(size: 12))
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             Button("Allow Accessibility") {
                 module.requestAccessibilityAccess()
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            .fixedSize()
         }
     }
 }
@@ -172,73 +186,47 @@ struct SystemSettingsView: View {
 
 private struct SystemRingGauge: View {
     let title: String
+    let color: Color
     let fraction: Double
     let percentText: String
     let detail: String
 
     var body: some View {
-        VStack(spacing: MorganizerTheme.Spacing.xs) {
+        VStack(spacing: MorganizerTheme.Spacing.sm) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 8)
+                    .strokeBorder(.white.opacity(0.12), lineWidth: 6)
                 Circle()
+                    .inset(by: 3)
                     .trim(from: 0, to: fraction)
                     .stroke(
-                        MorganizerTheme.ColorToken.accent,
-                        style: StrokeStyle(lineWidth: 8, lineCap: .round)
+                        color.gradient,
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
                     .animation(.easeInOut(duration: 0.45), value: fraction)
                 VStack(spacing: 2) {
                     Text(percentText)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
                     Text(title)
                         .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.6)
                         .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 }
             }
-            .frame(width: 78, height: 78)
+            .frame(width: 80, height: 80)
             Text(detail)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, MorganizerTheme.Spacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button, style: .continuous)
-                .fill(MorganizerTheme.ColorToken.tabSelected)
-        )
-    }
-}
-
-private struct SystemToggleChip: View {
-    let title: String
-    let systemImage: String
-    let isOn: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: MorganizerTheme.Spacing.xs) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isOn ? Color.white : MorganizerTheme.ColorToken.secondaryText)
-            .padding(.horizontal, MorganizerTheme.Spacing.sm)
-            .padding(.vertical, MorganizerTheme.Spacing.xs)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isOn ? MorganizerTheme.ColorToken.accent.opacity(0.35) : Color.white.opacity(0.06))
-            )
-        }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .morganizerGlassCard()
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityValue("\(percentText), \(detail)")
     }
 }

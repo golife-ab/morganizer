@@ -70,26 +70,17 @@ public struct NowPlayingProbe: Sendable {
 
     private func sendTransport(_ client: PlaybackClient, command: String) {
         guard appRunning.isRunning(client: client) else { return }
-        let appName = applicationName(for: client)
         let source = """
-        tell application "\(appName)"
+        tell application id "\(client.bundleIdentifier)"
             \(command)
         end tell
         """
         _ = runner.run(source: source)
     }
 
-    private func applicationName(for client: PlaybackClient) -> String {
-        switch client {
-        case .music: return "Music"
-        case .spotify: return "Spotify"
-        }
-    }
-
     private func scriptBody(for client: PlaybackClient) -> String {
-        let appName = applicationName(for: client)
-        return """
-        tell application "\(appName)"
+        """
+        tell application id "\(client.bundleIdentifier)"
             try
                 set trackName to name of current track
                 set artistName to artist of current track

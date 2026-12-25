@@ -40,7 +40,7 @@ final class PasteboardContentPolicyTests: XCTestCase {
         )
         XCTAssertTrue(
             PasteboardContentPolicy.shouldSkip(
-                types: [ClipboardSkippedType.onePassword, .string]
+                types: [NSPasteboard.PasteboardType("example.savedPassword"), .string]
             )
         )
         XCTAssertTrue(

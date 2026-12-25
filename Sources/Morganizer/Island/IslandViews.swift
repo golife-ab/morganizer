@@ -12,22 +12,15 @@ struct IslandRootView: View {
         screenGeometry.isNotchedDisplay && !viewModel.expanded && !viewModel.compactLiveActivity
     }
 
-    private var chromeHeight: CGFloat {
-        if viewModel.expanded {
-            return NotchLayout.compactBodyHeight(for: screenGeometry)
-                + MorganizerTheme.Size.expandedHubHeight
-        }
-        return NotchLayout.compactBodyHeight(for: screenGeometry)
+    private var expandedSize: CGSize {
+        NotchLayout.expandedPanelSize(for: screenGeometry)
     }
 
-    private var chromeWidth: CGFloat {
-        if viewModel.expanded {
-            return MorganizerTheme.Size.expandedHubWidth
-        }
-        return NotchLayout.compactVisualSize(
+    private var compactSize: CGSize {
+        NotchLayout.compactVisualSize(
             for: screenGeometry,
             liveActivity: viewModel.compactLiveActivity
-        ).width
+        )
     }
 
     private var expansionAnimation: Animation {
@@ -35,8 +28,8 @@ struct IslandRootView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.clear
+        let size = viewModel.expanded ? expandedSize : compactSize
+        Color.clear.overlay(alignment: .top) {
             NotchChrome(
                 expanded: viewModel.expanded,
                 liveActivity: viewModel.compactLiveActivity,
@@ -51,20 +44,24 @@ struct IslandRootView: View {
                             selectedModuleID: $selectedModuleID,
                             onOpenSettings: onOpenSettings
                         )
+                        .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
                         .transition(hubTransition)
                     } else {
                         compactIsland
-                            .transition(.opacity)
+                            .frame(width: compactSize.width, height: compactSize.height)
+                            .transition(.asymmetric(
+                                insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.10)),
+                                removal: .opacity.animation(.easeOut(duration: 0.08))
+                            ))
                     }
                 }
             }
-            .frame(width: chromeWidth, height: chromeHeight, alignment: .top)
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .animation(expansionAnimation, value: viewModel.expanded)
+            .animation(MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .preferredColorScheme(.dark)
-        .animation(expansionAnimation, value: viewModel.expanded)
-        .animation(MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
         .onHover { hovering in
             if hovering {
                 viewModel.hoverEntered()
@@ -86,8 +83,10 @@ struct IslandRootView: View {
 
     private var hubTransition: AnyTransition {
         .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top)),
+            insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
+                .animation(.easeOut(duration: 0.16).delay(0.11)),
             removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
+                .animation(.easeOut(duration: 0.08))
         )
     }
 
@@ -164,7 +163,7 @@ struct IslandRootView: View {
                     .foregroundStyle(.white)
             }
         }
-        .padding(.horizontal, MorganizerTheme.Spacing.md)
+        .padding(.horizontal, MorganizerTheme.Spacing.md + MorganizerTheme.Radius.compactTop)
         .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry))
     }
 

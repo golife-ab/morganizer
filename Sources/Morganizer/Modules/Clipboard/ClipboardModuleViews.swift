@@ -116,7 +116,7 @@ struct ClipboardSettingsView: View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("Clipboard")
                 .font(.headline)
-            Text("Polls the general pasteboard and keeps recent text clips. Concealed, transient, auto-generated, and 1Password types are never stored.")
+            Text("Keeps recent text clips. Skips concealed, transient, auto-generated, and password-marked items.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
