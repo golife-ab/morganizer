@@ -32,7 +32,7 @@ public enum MorganizerTheme {
     public enum Size {
         public static let compactPillHeight: CGFloat = 34
         public static let compactPillMinWidth: CGFloat = 240
-        public static let expandedHubWidth: CGFloat = 570
+        public static let expandedHubWidth: CGFloat = 620
         public static let expandedHubHeight: CGFloat = 280
         public static let iconButton: CGFloat = 28
         public static let panelShadowRadius: CGFloat = 12

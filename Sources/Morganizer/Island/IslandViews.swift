@@ -36,7 +36,8 @@ struct IslandRootView: View {
             }
             .animation(MorganizerTheme.spring, value: viewModel.expanded)
         }
-        .frame(width: chromeWidth, height: chromeHeight)
+        .frame(width: chromeWidth, height: chromeHeight, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onHover { hovering in
             if hovering {
                 viewModel.hoverEntered()
@@ -139,13 +140,12 @@ struct IslandRootView: View {
 
     private var headerBar: some View {
         let modules = registry.enabledModules()
-        return HStack(spacing: MorganizerTheme.Spacing.xs) {
+        return HStack(spacing: MorganizerTheme.Spacing.xxs) {
             if !modules.isEmpty {
                 ForEach(modules, id: \.id) { module in
                     moduleTab(module)
                 }
             }
-            Spacer(minLength: 0)
             IconButton(systemImage: "gearshape", accessibilityLabel: "Settings") {
                 onOpenSettings()
             }
@@ -162,13 +162,15 @@ struct IslandRootView: View {
         } label: {
             HStack(spacing: MorganizerTheme.Spacing.xxs) {
                 Image(systemName: module.systemImage)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                 Text(module.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, MorganizerTheme.Spacing.md)
-            .padding(.vertical, MorganizerTheme.Spacing.xs)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
             .background(
                 Capsule(style: .continuous)
                     .fill(selected ? MorganizerTheme.ColorToken.tabSelected : .clear)
