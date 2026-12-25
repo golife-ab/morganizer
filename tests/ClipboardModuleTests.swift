@@ -308,4 +308,118 @@ final class ClipboardModuleTests: XCTestCase {
         _ = module.expandedContent()
         _ = module.settingsContent()
     }
+
+    func testDeleteEntryRemovesPinnedAndUnpinnedClips() throws {
+        let module = ClipboardModule(pasteboard: MockPasteboard(), pollInterval: 10_000)
+        module.appendEntry(text: "Keep")
+        module.appendEntry(text: "Drop")
+        module.appendEntry(text: "Pinned")
+        let pinnedID = try XCTUnwrap(module.entries.first { $0.text == "Pinned" }?.id)
+        let dropID = try XCTUnwrap(module.entries.first { $0.text == "Drop" }?.id)
+        module.togglePin(id: pinnedID)
+
+        module.deleteEntry(id: dropID)
+        XCTAssertEqual(module.entries.map(\.text), ["Pinned", "Keep"])
+
+        module.deleteEntry(id: pinnedID)
+        XCTAssertEqual(module.entries.map(\.text), ["Keep"])
+        XCTAssertFalse(module.entries.contains(where: \.isPinned))
+    }
+
+    func testSourceDecodesWithoutWindowTitle() throws {
+        let data = Data(#"{"name":"Editor","bundleID":"test.editor"}"#.utf8)
+        let source = try JSONDecoder().decode(ClipboardSource.self, from: data)
+        XCTAssertEqual(source.name, "Editor")
+        XCTAssertEqual(source.bundleID, "test.editor")
+        XCTAssertNil(source.windowTitle)
+    }
+
+    func testCaptureReadsIdentityWithoutWindowTitle() {
+        let source = ClipboardSource.capture(from: NSWorkspace.shared.frontmostApplication)
+        XCTAssertNil(source.windowTitle)
+        XCTAssertEqual(source.name, NSWorkspace.shared.frontmostApplication?.localizedName)
+        XCTAssertEqual(source.bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    }
+
+    func testSearchMatchesWindowTitle() {
+        let board = MockPasteboard()
+        let module = ClipboardModule(pasteboard: board, pollInterval: 10_000)
+        module.currentSource = {
+            ClipboardSource(name: "Browser", bundleID: "test.browser", windowTitle: "Release notes")
+        }
+        board.simulateCopy(text: "clip body")
+        module.pollPasteboard()
+        XCTAssertEqual(module.results(for: "release").map(\.text), ["clip body"])
+        XCTAssertEqual(module.results(for: "browser").map(\.text), ["clip body"])
+        XCTAssertTrue(module.results(for: "missing").isEmpty)
+    }
+}
+
+final class ClipboardPresentationTests: XCTestCase {
+    func testByteSizeFormattingUsesTwoDecimalKilobytesAndMegabytes() {
+        XCTAssertEqual(ClipboardPresentation.byteSize(512), "512 B")
+        XCTAssertEqual(ClipboardPresentation.byteSize(278_221), "271.70 KB")
+        XCTAssertEqual(ClipboardPresentation.byteSize(1_488_978), "1.42 MB")
+    }
+
+    func testImagePixelDimensionsAndResolutionLabel() throws {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 718, pixelsHigh: 339,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        let size = try XCTUnwrap(ClipboardImageMetrics.pixelSize(of: data))
+        XCTAssertEqual(size.width, 718)
+        XCTAssertEqual(size.height, 339)
+        XCTAssertEqual(ClipboardPresentation.resolution(width: size.width, height: size.height), "718×339")
+        XCTAssertEqual(ClipboardPayload.image(data, isPNG: true).imagePixelSize?.width, 718)
+    }
+
+    func testSourceFooterLabelWithAndWithoutWindowTitle() {
+        XCTAssertEqual(
+            ClipboardPresentation.sourceLabel(name: "Brave Browser", windowTitle: nil),
+            "Brave Browser"
+        )
+        XCTAssertEqual(
+            ClipboardPresentation.sourceLabel(name: "Brave Browser", windowTitle: "API keys | Google AI Studio"),
+            "Brave Browser (API keys | Google AI Studio)"
+        )
+        XCTAssertEqual(
+            ClipboardPresentation.sourceLabel(name: "  ", windowTitle: "Inbox"),
+            "Unknown source (Inbox)"
+        )
+        XCTAssertNil(ClipboardPresentation.sourceWindowDetail(
+            ClipboardSource(name: "Notes", bundleID: "test.notes", windowTitle: "  ")
+        ))
+        XCTAssertEqual(
+            ClipboardSource(name: "Notes", bundleID: "test.notes").bundleID,
+            "test.notes"
+        )
+    }
+
+    func testTimestampUsesTwentyFourHourClockTodayAndShortDateOtherwise() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = Date(timeIntervalSince1970: 1_735_689_600) // 2025-01-01 00:00:00 UTC
+        let today = Date(timeIntervalSince1970: 1_735_732_020) // 2025-01-01 11:47:00 UTC
+        let older = Date(timeIntervalSince1970: 1_735_646_400) // 2024-12-31 12:00:00 UTC
+        XCTAssertEqual(
+            ClipboardPresentation.timestamp(today, now: now, calendar: calendar),
+            "11:47"
+        )
+        let olderLabel = ClipboardPresentation.timestamp(older, now: now, calendar: calendar)
+        XCTAssertFalse(olderLabel.contains(":"))
+        XCTAssertFalse(olderLabel.isEmpty)
+    }
+
+    func testSelectionMovesToNeighborAfterDelete() {
+        var selection = ClipboardSelection()
+        let entries = ["A", "B", "C"].map { ClipboardEntry(text: $0) }
+        selection.id = entries[1].id
+        selection.selectNeighbor(afterDeleting: entries[1].id, in: entries)
+        XCTAssertEqual(selection.id, entries[2].id)
+        selection.selectNeighbor(afterDeleting: entries[2].id, in: entries)
+        XCTAssertEqual(selection.id, entries[1].id)
+    }
 }
