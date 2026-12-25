@@ -136,14 +136,30 @@ final class SystemMetricsMathTests: XCTestCase {
         )
     }
 
-    func testMemoryUsedBytesAndFraction() {
+    func testMemoryCountsNonPurgeableAppWiredAndCompressedPages() {
         let used = SystemMemoryMath.usedBytes(
-            activePages: 100,
+            internalPages: 100,
+            purgeablePages: 20,
             wiredPages: 50,
             compressorPages: 25,
             pageSize: 16_384
         )
-        XCTAssertEqual(used, 175 * 16_384)
+        XCTAssertEqual(used, 155 * 16_384)
+        XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: used, totalBytes: 200 * 16_384), 0.775, accuracy: 0.0001)
+    }
+
+    func testExcessPurgeablePagesDoNotSubtractFromWiredOrCompressedMemory() {
+        let used = SystemMemoryMath.usedBytes(
+            internalPages: 10,
+            purgeablePages: 12,
+            wiredPages: 5,
+            compressorPages: 3,
+            pageSize: 4096
+        )
+        XCTAssertEqual(used, 8 * 4096)
+    }
+
+    func testMemoryFractionBounds() {
         XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 8, totalBytes: 16), 0.5, accuracy: 0.0001)
         XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 4, totalBytes: 0), 0)
         XCTAssertEqual(SystemMemoryMath.usedFraction(usedBytes: 32, totalBytes: 16), 1)

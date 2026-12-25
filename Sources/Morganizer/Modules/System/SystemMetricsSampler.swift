@@ -94,7 +94,8 @@ public final class DarwinSystemMetricsSampler: SystemMetricsSampling {
         }
         let pageSize = UInt64(vm_kernel_page_size)
         let used = SystemMemoryMath.usedBytes(
-            activePages: UInt64(stats.active_count),
+            internalPages: UInt64(stats.internal_page_count),
+            purgeablePages: UInt64(stats.purgeable_count),
             wiredPages: UInt64(stats.wire_count),
             compressorPages: UInt64(stats.compressor_page_count),
             pageSize: pageSize
