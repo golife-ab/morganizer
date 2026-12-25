@@ -13,9 +13,11 @@ public enum NotchLayout {
     public static let dynamicIslandHeight: CGFloat = 32
     public static let dynamicIslandTopMargin: CGFloat = 7
     public static let dynamicIslandHoverSlop: CGFloat = 3
+    public static let fallbackMenuBarHeight: CGFloat = 24
 
     public struct ScreenGeometry {
         public let frame: CGRect
+        public let visibleFrame: CGRect
         public let safeAreaTop: CGFloat
         public let auxiliaryTopLeftWidth: CGFloat?
         public let auxiliaryTopRightWidth: CGFloat?
@@ -24,16 +26,29 @@ public enum NotchLayout {
             frame: CGRect,
             safeAreaTop: CGFloat = 0,
             auxiliaryTopLeftWidth: CGFloat? = nil,
-            auxiliaryTopRightWidth: CGFloat? = nil
+            auxiliaryTopRightWidth: CGFloat? = nil,
+            visibleFrame: CGRect? = nil
         ) {
             self.frame = frame
             self.safeAreaTop = safeAreaTop
             self.auxiliaryTopLeftWidth = auxiliaryTopLeftWidth
             self.auxiliaryTopRightWidth = auxiliaryTopRightWidth
+            if let visibleFrame {
+                self.visibleFrame = visibleFrame
+            } else {
+                let inferredMenuBar = safeAreaTop > 0 ? safeAreaTop : NotchLayout.fallbackMenuBarHeight
+                self.visibleFrame = CGRect(
+                    x: frame.minX,
+                    y: frame.minY,
+                    width: frame.width,
+                    height: max(0, frame.height - inferredMenuBar)
+                )
+            }
         }
 
         public init(screen: NSScreen) {
             frame = screen.frame
+            visibleFrame = screen.visibleFrame
             safeAreaTop = screen.safeAreaInsets.top
             if screen.safeAreaInsets.top > 0 {
                 auxiliaryTopLeftWidth = screen.auxiliaryTopLeftArea?.width
@@ -65,6 +80,23 @@ public enum NotchLayout {
         public var hasPhysicalNotch: Bool {
             safeAreaTop > 0
         }
+
+        /// Menu bar thickness from the full frame versus the visible work area.
+        /// Zero when the menu bar is hidden, including on an inactive display.
+        public var menuBarHeight: CGFloat {
+            max(0, frame.maxY - visibleFrame.maxY)
+        }
+    }
+
+    /// Lightweight screen identity used to keep the island on a stable display.
+    public struct ScreenAnchor: Equatable {
+        public var hasNotch: Bool
+        public var isPrimary: Bool
+
+        public init(hasNotch: Bool, isPrimary: Bool) {
+            self.hasNotch = hasNotch
+            self.isPrimary = isPrimary
+        }
     }
 
     public static func chromeStyle(
@@ -74,6 +106,7 @@ public enum NotchLayout {
         setting.resolved(hasNotch: screen.hasPhysicalNotch)
     }
 
+    /// Height of compact chrome used by Live Activities and expanded clearance.
     public static func compactBodyHeight(
         for screen: ScreenGeometry,
         chrome: IslandChromeStyle = .notch
@@ -82,6 +115,22 @@ public enum NotchLayout {
             return dynamicIslandHeight
         }
         return screen.isNotchedDisplay ? screen.notchHeight : nonNotchCompactHeight
+    }
+
+    /// Collapsed idle chrome with no Live Activity.
+    /// Notched screens stay within the hardware notch. Non-notched Notch mode
+    /// matches the current menu bar, or collapses to zero when that bar is hidden.
+    public static func collapsedIdleHeight(
+        for screen: ScreenGeometry,
+        chrome: IslandChromeStyle = .notch
+    ) -> CGFloat {
+        if chrome == .dynamicIsland {
+            return dynamicIslandHeight
+        }
+        if screen.hasPhysicalNotch {
+            return screen.notchHeight
+        }
+        return screen.menuBarHeight
     }
 
     public static func topMargin(for chrome: IslandChromeStyle) -> CGFloat {
@@ -94,7 +143,9 @@ public enum NotchLayout {
         liveActivity: Bool,
         chrome: IslandChromeStyle = .notch
     ) -> NSSize {
-        let height = compactBodyHeight(for: screen, chrome: chrome)
+        let height = liveActivity
+            ? compactBodyHeight(for: screen, chrome: chrome)
+            : collapsedIdleHeight(for: screen, chrome: chrome)
         switch chrome {
         case .dynamicIsland:
             let width = liveActivity ? dynamicIslandLiveWidth : dynamicIslandIdleWidth
@@ -172,5 +223,33 @@ public enum NotchLayout {
             screen: ScreenGeometry(screen: screen),
             chrome: chrome
         )
+    }
+
+    /// Prefer the notched built-in display, otherwise the primary display.
+    /// Keyboard focus (`NSScreen.main`) must not move the island.
+    public static func preferredIslandScreenIndex(in screens: [ScreenAnchor]) -> Int? {
+        if let index = screens.firstIndex(where: \.hasNotch) {
+            return index
+        }
+        if let index = screens.firstIndex(where: \.isPrimary) {
+            return index
+        }
+        return screens.isEmpty ? nil : 0
+    }
+
+    public static func islandScreen(
+        screens: [NSScreen] = NSScreen.screens,
+        primary: NSScreen? = NSScreen.screens.first
+    ) -> NSScreen? {
+        let anchors = screens.map { screen in
+            ScreenAnchor(
+                hasNotch: screen.safeAreaInsets.top > 0,
+                isPrimary: screen === primary
+            )
+        }
+        guard let index = preferredIslandScreenIndex(in: anchors) else {
+            return primary ?? screens.first
+        }
+        return screens[index]
     }
 }

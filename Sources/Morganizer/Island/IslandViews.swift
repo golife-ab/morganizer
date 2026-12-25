@@ -7,8 +7,14 @@ struct IslandRootView: View {
     let screenGeometry: NotchLayout.ScreenGeometry
     let islandStyle: IslandStyle
     let onOpenSettings: () -> Void
-    @State private var selectedModuleID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var selectedModuleID: Binding<String?> {
+        Binding(
+            get: { viewModel.selectedModuleID },
+            set: { viewModel.selectedModuleID = $0 }
+        )
+    }
 
     private var chrome: IslandChromeStyle {
         NotchLayout.chromeStyle(setting: islandStyle, screen: screenGeometry)
@@ -55,7 +61,7 @@ struct IslandRootView: View {
                             registry: registry,
                             screenGeometry: screenGeometry,
                             chrome: chrome,
-                            selectedModuleID: $selectedModuleID,
+                            selectedModuleID: selectedModuleID,
                             onOpenSettings: onOpenSettings
                         )
                         .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
@@ -112,15 +118,18 @@ struct IslandRootView: View {
 
     private var compactDropTargeted: Binding<Bool> {
         Binding(
-            get: { viewModel.compactLiveActivity && liveModule?.id != nil && shelfDropActive },
+            get: { viewModel.fileDragActive },
             set: { targeted in
                 registry.enabledModules().forEach { $0.setCompactDropTargeted(targeted) }
+                if targeted {
+                    viewModel.fileDragEntered()
+                }
+                // Do not collapse when SwiftUI clears isTargeted. Expanding swaps
+                // the compact view for the Shelf, which can clear the compact
+                // target while the file drag is still inside the island.
+                // NSDraggingDestination draggingExited handles a real exit.
             }
         )
-    }
-
-    private var shelfDropActive: Bool {
-        registry.enabledModules().contains { $0.showsCompactLiveActivity && $0.compactLiveActivityRank >= 50 }
     }
 
     private var compactIsland: some View {
@@ -210,7 +219,7 @@ struct IslandRootView: View {
 
     private var idleNotchFallback: some View {
         Color.clear
-            .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome))
+            .frame(height: NotchLayout.collapsedIdleHeight(for: screenGeometry, chrome: chrome))
     }
 
     private var liveModule: (any MorganizerModule)? {
@@ -223,19 +232,17 @@ struct IslandRootView: View {
     private func handleCompactDrop(_ providers: [NSItemProvider]) -> Bool {
         let accepted = registry.enabledModules().contains { $0.acceptCompactDrop(providers: providers) }
         if accepted {
-            if let live = IslandController.liveCompactModule(in: registry.enabledModules()) {
-                selectedModuleID = live.id
-            }
-            viewModel.compactTapped()
+            viewModel.fileDragDropped()
+            viewModel.selectedModuleID = IslandViewModel.shelfModuleID
         }
         return accepted
     }
 
     private func syncSelection() {
         let enabled = registry.enabledModules()
-        if let selectedModuleID, enabled.contains(where: { $0.id == selectedModuleID }) {
+        if let selectedModuleID = viewModel.selectedModuleID, enabled.contains(where: { $0.id == selectedModuleID }) {
             return
         }
-        selectedModuleID = enabled.first?.id
+        viewModel.selectedModuleID = enabled.first?.id
     }
 }

@@ -127,6 +127,52 @@ final class IslandViewModelTests: XCTestCase {
         XCTAssertTrue(model.expanded)
     }
 
+    func testFileDragEnterExpandsAndSelectsShelf() {
+        let model = IslandViewModel()
+        model.fileDragEntered()
+        XCTAssertTrue(model.expanded)
+        XCTAssertFalse(model.pinnedOpen)
+        XCTAssertTrue(model.fileDragActive)
+        XCTAssertEqual(model.selectedModuleID, IslandViewModel.shelfModuleID)
+    }
+
+    func testFileDragExitCollapsesAfterStandardDelay() {
+        let model = IslandViewModel()
+        model.fileDragEntered()
+        XCTAssertTrue(model.expanded)
+
+        model.fileDragExited()
+        XCTAssertTrue(model.expanded)
+        waitForMainQueue(after: 0.22)
+        XCTAssertFalse(model.expanded)
+        XCTAssertFalse(model.fileDragActive)
+    }
+
+    func testFileDragDropKeepsShelfExpandedUntilPointerLeaves() {
+        let model = IslandViewModel()
+        model.fileDragEntered()
+        model.fileDragDropped()
+        XCTAssertTrue(model.expanded)
+        XCTAssertEqual(model.selectedModuleID, IslandViewModel.shelfModuleID)
+        XCTAssertFalse(model.fileDragActive)
+
+        model.fileDragExited()
+        XCTAssertTrue(model.expanded)
+
+        model.hoverExited()
+        waitForMainQueue(after: 0.22)
+        XCTAssertFalse(model.expanded)
+    }
+
+    func testFileDragKeepsIslandExpandedWhilePointerIsInside() {
+        let model = IslandViewModel()
+        model.fileDragEntered()
+        model.hoverExited()
+        waitForMainQueue(after: 0.22)
+        XCTAssertTrue(model.expanded)
+        XCTAssertTrue(model.fileDragActive)
+    }
+
     func testCompactLiveActivityPublishesModuleID() {
         let model = IslandViewModel()
         model.setCompactLiveActivity(true, moduleID: "media")
