@@ -58,8 +58,8 @@ public struct NowPlayingProbe: Sendable {
     }
 
     private func probe(client: PlaybackClient) -> NowPlayingSnapshot? {
-        guard appRunning.isRunning(client: client) else { return nil }
-        let source = scriptBody(for: client)
+        guard let id = appRunning.runningIdentifier(for: client) else { return nil }
+        let source = scriptBody(for: id)
         guard let raw = runner.run(source: source)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty,
               raw != "idle" else {
@@ -69,18 +69,18 @@ public struct NowPlayingProbe: Sendable {
     }
 
     private func sendTransport(_ client: PlaybackClient, command: String) {
-        guard appRunning.isRunning(client: client) else { return }
+        guard let id = appRunning.runningIdentifier(for: client) else { return }
         let source = """
-        tell application id "\(client.bundleIdentifier)"
+        tell application id "\(id)"
             \(command)
         end tell
         """
         _ = runner.run(source: source)
     }
 
-    private func scriptBody(for client: PlaybackClient) -> String {
+    private func scriptBody(for id: String) -> String {
         """
-        tell application id "\(client.bundleIdentifier)"
+        tell application id "\(id)"
             try
                 set trackName to name of current track
                 set artistName to artist of current track

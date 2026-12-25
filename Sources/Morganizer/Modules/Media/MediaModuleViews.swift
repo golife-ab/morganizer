@@ -27,47 +27,46 @@ struct MediaExpandedView: View {
     private var devices: [AudioOutputDevice] { module.outputDevices }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.md) {
-            nowPlayingCard
-            transportRow
-            outputPicker
-            Spacer(minLength: 0)
+        HStack(spacing: 24) {
+            HorizonArtwork()
+                .frame(width: 156, height: 156)
+            VStack(alignment: .leading, spacing: 0) {
+                metadata
+                Spacer(minLength: 8)
+                HStack(spacing: 12) {
+                    transportRow
+                    Spacer(minLength: 0)
+                    outputPicker
+                }
+            }
+            .frame(height: 144)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var nowPlayingCard: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xs) {
-            Text(snapshot.isIdle ? "Now Playing" : snapshot.title)
-                .font(.system(size: 15, weight: .semibold))
+    private var metadata: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if !snapshot.isIdle {
+                Label(clientLabel, systemImage: snapshot.isPlaying ? "waveform" : "pause.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            }
+            Text(snapshot.title)
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .truncationMode(.tail)
             if snapshot.isIdle {
-                Text("Start playback in a supported music app to control it here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                Text("Play music in a supported app to control it here.")
+                    .lineLimit(2)
             } else {
-                Text(snapshot.artist)
-                    .font(.system(size: 13))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+                Text([snapshot.artist, snapshot.album].filter { !$0.isEmpty }.joined(separator: " · "))
                     .lineLimit(1)
-                    .truncationMode(.tail)
-                if !snapshot.album.isEmpty {
-                    Text(snapshot.album)
-                        .font(.system(size: 11))
-                        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText.opacity(0.85))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                Text(clientLabel)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(MorganizerTheme.ColorToken.accent.opacity(0.9))
+                    .help([snapshot.artist, snapshot.album].joined(separator: " · "))
             }
         }
-        .padding(MorganizerTheme.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .morganizerGlassRow()
+        .font(.system(size: 14))
+        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
     }
 
     private var clientLabel: String {
@@ -78,47 +77,62 @@ struct MediaExpandedView: View {
     }
 
     private var transportRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.md) {
-            IconButton(systemImage: "backward.fill", accessibilityLabel: "Previous track") {
+        HStack(spacing: 8) {
+            transportButton("backward.fill", "Previous track") {
                 module.skipBackward()
             }
-            .disabled(snapshot.isIdle)
-
-            IconButton(
-                systemImage: snapshot.isPlaying ? "pause.fill" : "play.fill",
-                accessibilityLabel: snapshot.isPlaying ? "Pause" : "Play"
+            transportButton(
+                snapshot.isPlaying ? "pause.fill" : "play.fill",
+                snapshot.isPlaying ? "Pause" : "Play",
+                primary: true
             ) {
                 module.togglePlayPause()
             }
-            .disabled(snapshot.isIdle)
-
-            IconButton(systemImage: "forward.fill", accessibilityLabel: "Next track") {
+            transportButton("forward.fill", "Next track") {
                 module.skipForward()
             }
-            .disabled(snapshot.isIdle)
-            Spacer(minLength: 0)
         }
+        .disabled(snapshot.isIdle)
+    }
+
+    private func transportButton(
+        _ symbol: String, _ label: String, primary: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(primary ? Color.black : Color.white)
+                .frame(width: primary ? 48 : 38, height: 48)
+                .background(primary ? Color.white : Color.clear, in: Circle())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
     }
 
     private var outputPicker: some View {
-        VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.xs) {
-            Text("Audio output")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        HStack(spacing: 6) {
+            Image(systemName: "airplayaudio")
             if devices.isEmpty {
                 Text("No output devices found")
-                    .font(.system(size: 12))
-                    .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             } else {
                 Picker("Audio output", selection: bindingForSelectedDevice) {
                     ForEach(devices) { device in
-                        Text(device.isDefault ? "\(device.name) (default)" : device.name)
+                        Text(device.name)
                             .tag(device.id)
                     }
                 }
                 .labelsHidden()
+                .pickerStyle(.menu)
+                .buttonStyle(.borderless)
+                .help(devices.first(where: \.isDefault)?.name ?? "Audio output")
             }
         }
+        .lineLimit(1)
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        .frame(maxWidth: 190, alignment: .trailing)
     }
 
     private var bindingForSelectedDevice: Binding<UInt32> {
@@ -130,6 +144,46 @@ struct MediaExpandedView: View {
                 module.selectOutputDevice(id: newValue)
             }
         )
+    }
+}
+
+private struct HorizonArtwork: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [
+                Color(red: 0.22, green: 0.18, blue: 0.55),
+                Color(red: 0.77, green: 0.45, blue: 0.78),
+                Color(red: 1, green: 0.65, blue: 0.46)
+            ], startPoint: .topLeading, endPoint: .bottom)
+            Circle()
+                .fill(Color(red: 1, green: 0.9, blue: 0.74))
+                .frame(width: 58, height: 58)
+                .shadow(color: .orange.opacity(0.65), radius: 18)
+                .offset(x: 16, y: -14)
+            Canvas { context, size in
+                for index in 0..<28 {
+                    let t = CGFloat(index) / 27
+                    let y = size.height * (0.48 + 0.55 * t)
+                    var wave = Path()
+                    wave.move(to: CGPoint(x: 0, y: y))
+                    wave.addCurve(
+                        to: CGPoint(x: size.width, y: y - 16),
+                        control1: CGPoint(x: 54, y: y + 80 - 160 * t),
+                        control2: CGPoint(x: 102, y: y - 68 + 148 * t)
+                    )
+                    wave.addLine(to: CGPoint(x: size.width, y: size.height))
+                    wave.addLine(to: CGPoint(x: 0, y: size.height))
+                    wave.closeSubpath()
+                    context.fill(wave, with: .color(Color(
+                        hue: 0.72 - 0.12 * Double(t), saturation: 0.64,
+                        brightness: 0.68 - 0.52 * Double(t)
+                    )))
+                    context.stroke(wave, with: .color(.white.opacity(0.22)), lineWidth: 0.6)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 

@@ -7,6 +7,7 @@ struct IslandRootView: View {
     let screenGeometry: NotchLayout.ScreenGeometry
     let onOpenSettings: () -> Void
     @State private var selectedModuleID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var seamlessIdle: Bool {
         screenGeometry.isNotchedDisplay && !viewModel.expanded && !viewModel.compactLiveActivity
@@ -57,8 +58,8 @@ struct IslandRootView: View {
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
-            .animation(expansionAnimation, value: viewModel.expanded)
-            .animation(MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
+            .animation(reduceMotion ? nil : expansionAnimation, value: viewModel.expanded)
+            .animation(reduceMotion ? nil : MorganizerTheme.liveSpring, value: viewModel.compactLiveActivity)
         }
         .contentShape(Rectangle())
         .preferredColorScheme(.dark)
@@ -82,7 +83,8 @@ struct IslandRootView: View {
     }
 
     private var hubTransition: AnyTransition {
-        .asymmetric(
+        if reduceMotion { return .opacity }
+        return .asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
                 .animation(.easeOut(duration: 0.16).delay(0.11)),
             removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))

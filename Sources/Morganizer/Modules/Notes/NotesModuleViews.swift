@@ -34,59 +34,46 @@ struct NotesExpandedView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
-            statsRow
-            editorCard
+            editor
+            Divider()
             actionRow
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { editorFocused = true }
     }
 
-    private var statsRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.md) {
-            statChip(title: "Words", value: "\(module.wordCount)")
-            statChip(title: "Characters", value: "\(module.characterCount)")
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func statChip(title: String, value: String) -> some View {
-        HStack(spacing: MorganizerTheme.Spacing.xxs) {
-            Text(title)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-        }
-    }
-
-    private var editorCard: some View {
+    private var editor: some View {
         ZStack(alignment: .topLeading) {
             if module.text.isEmpty {
-                Text("Jot anything here — saved automatically.")
-                    .font(.system(size: 12))
+                Text("Write a note…")
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-                    .padding(MorganizerTheme.Spacing.md)
+                    .padding(.leading, 5)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             TextEditor(text: Binding(
                 get: { module.text },
                 set: { module.updateText($0) }
             ))
             .scrollContentBackground(.hidden)
-            .font(.system(size: 13))
+            .lineSpacing(3)
             .foregroundStyle(.white)
             .focused($editorFocused)
-            .padding(MorganizerTheme.Spacing.sm)
+            .accessibilityLabel("Notes")
         }
-        .frame(maxWidth: .infinity, minHeight: 110, maxHeight: .infinity, alignment: .topLeading)
-        .morganizerGlassRow(interactive: true)
+        .font(.system(size: 15))
+        .padding(.top, MorganizerTheme.Spacing.sm)
+        .padding(.horizontal, MorganizerTheme.Spacing.xxs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var actionRow: some View {
         HStack(spacing: MorganizerTheme.Spacing.sm) {
+            Text(module.wordCount == 1 ? "1 word" : "\(module.wordCount) words")
+            Text("·")
+            Text(module.characterCount == 1 ? "1 character" : "\(module.characterCount) characters")
+            Spacer(minLength: 0)
+            Text("Auto-saved")
             IconButton(systemImage: "doc.on.doc", accessibilityLabel: "Copy notes") {
                 module.copyToPasteboard()
             }
@@ -95,10 +82,9 @@ struct NotesExpandedView: View {
                 module.clearNotes()
             }
             .disabled(module.text.isEmpty)
-            Spacer(minLength: 0)
-            Text("Auto-saved")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
         }
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+        .padding(.horizontal, MorganizerTheme.Spacing.sm)
     }
 }
