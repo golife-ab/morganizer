@@ -2,7 +2,8 @@ import EventKit
 import Foundation
 
 public protocol FocusCalendarProviding: AnyObject {
-    func loadNextEvent(after date: Date, completion: @escaping (NextCalendarEvent?, Bool) -> Void)
+    func loadNextEvent(after date: Date, completion: @escaping (FocusCalendarLoadResult) -> Void)
+    func requestCalendarAccess(completion: @escaping (Bool) -> Void)
 }
 
 /// Reads the next calendar event via EventKit; never throws to callers.
@@ -13,22 +14,19 @@ public final class FocusCalendarProbe: FocusCalendarProviding {
         self.store = store
     }
 
-    public func loadNextEvent(after date: Date, completion: @escaping (NextCalendarEvent?, Bool) -> Void) {
-        requestAccessIfNeeded { [weak self] granted in
-            guard let self else {
-                completion(nil, false)
-                return
-            }
-            guard granted else {
-                completion(nil, true)
-                return
-            }
-            let event = self.nextEvent(after: date)
-            completion(event, false)
+    public func loadNextEvent(after date: Date, completion: @escaping (FocusCalendarLoadResult) -> Void) {
+        switch authorizationOutcome() {
+        case .granted:
+            let event = nextEvent(after: date)
+            completion(.loaded(event))
+        case .notDetermined:
+            completion(.notDetermined)
+        case .denied:
+            completion(.accessDenied)
         }
     }
 
-    private func requestAccessIfNeeded(completion: @escaping (Bool) -> Void) {
+    public func requestCalendarAccess(completion: @escaping (Bool) -> Void) {
         if #available(macOS 14.0, *) {
             switch EKEventStore.authorizationStatus(for: .event) {
             case .fullAccess, .authorized:
@@ -45,6 +43,28 @@ public final class FocusCalendarProbe: FocusCalendarProviding {
                 completion(false)
             }
         }
+    }
+
+    private enum AuthorizationOutcome {
+        case granted
+        case notDetermined
+        case denied
+    }
+
+    private func authorizationOutcome() -> AuthorizationOutcome {
+        if #available(macOS 14.0, *) {
+            switch EKEventStore.authorizationStatus(for: .event) {
+            case .fullAccess, .authorized:
+                return .granted
+            case .notDetermined:
+                return .notDetermined
+            case .denied, .restricted, .writeOnly:
+                return .denied
+            @unknown default:
+                return .denied
+            }
+        }
+        return .denied
     }
 
     private func nextEvent(after date: Date) -> NextCalendarEvent? {

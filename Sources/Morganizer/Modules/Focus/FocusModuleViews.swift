@@ -119,7 +119,14 @@ struct FocusExpandedView: View {
             Text("Next on calendar")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
-            if module.calendarAccessDenied {
+            if module.calendarAccessNotDetermined {
+                Button("Allow calendar access") {
+                    module.requestCalendarAccess()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(MorganizerTheme.ColorToken.accent)
+            } else if module.calendarAccessDenied {
                 Text("Calendar access denied. Enable in System Settings to see upcoming events.")
                     .font(.system(size: 12))
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
@@ -148,6 +155,8 @@ struct FocusExpandedView: View {
 }
 
 struct FocusSettingsView: View {
+    @ObservedObject var module: FocusModule
+
     var body: some View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("Focus")
@@ -155,6 +164,11 @@ struct FocusSettingsView: View {
             Text("Pomodoro-style countdown with optional next-calendar-event preview via EventKit. Timer updates live while the module is enabled.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
+            if module.calendarAccessNotDetermined {
+                Button("Allow calendar access") {
+                    module.requestCalendarAccess()
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

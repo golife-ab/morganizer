@@ -30,6 +30,12 @@ public struct NextCalendarEvent: Equatable, Sendable {
     public static let none = NextCalendarEvent(title: "", startDate: .distantFuture)
 }
 
+public enum FocusCalendarLoadResult: Equatable, Sendable {
+    case notDetermined
+    case accessDenied
+    case loaded(NextCalendarEvent?)
+}
+
 public enum FocusTimeFormatting {
     public static func clockString(totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
