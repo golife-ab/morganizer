@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MorganizerLib
 
@@ -35,7 +36,14 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(MorganizerTheme.closeSpring, .spring(response: 0.24, dampingFraction: 0.94))
     }
 
-    func testGlassTokensStayTranslucent() {
+    func testExpandedHubMatchesPhysicalNotch() {
+        XCTAssertEqual(MorganizerTheme.ColorToken.hubBackground, Color.black)
+        XCTAssertEqual(MorganizerTheme.ColorToken.hubRim, Color.white.opacity(0.12))
+        XCTAssertEqual(MorganizerTheme.Size.expandedHubWidth, 636)
+        XCTAssertEqual(MorganizerTheme.Size.expandedHubHeight, 236)
+    }
+
+    func testCompactPillDimensions() {
         XCTAssertGreaterThan(MorganizerTheme.Size.compactPillMinWidth, 160)
         XCTAssertLessThanOrEqual(MorganizerTheme.Size.compactPillMinWidth, 220)
         XCTAssertEqual(MorganizerTheme.Size.compactPillHeight, 32)
