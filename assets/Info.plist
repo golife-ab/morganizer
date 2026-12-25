@@ -32,5 +32,7 @@
 	<string>Morganizer may show now playing information when the Media module is enabled.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Morganizer may show upcoming events when the Focus module is enabled.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Morganizer may show upcoming events when the Focus module is enabled.</string>
 </dict>
 </plist>
