@@ -70,10 +70,20 @@ struct NotchChrome<Content: View>: View {
         backdrop(in: shape)
             // Native glass adapts to bright backdrops. Keep text contrast stable
             // and animate the tint, not the backdrop filter itself.
-            .overlay(Color.black.opacity(expanded ? 0.55 : 1))
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(expanded ? 0.64 : 1), location: 0.22),
+                        .init(color: .black.opacity(expanded ? 0.55 : 1), location: 1)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
             .overlay(alignment: .top) { content }
             .overlay {
                 shape.stroke(MorganizerTheme.specularBorder, lineWidth: 2 / displayScale)
+                    .mask(Rectangle().padding(.top, 1 / displayScale))
                     .opacity(expanded ? 1 : 0)
                     .allowsHitTesting(false)
             }
@@ -85,7 +95,7 @@ struct NotchChrome<Content: View>: View {
         if #available(macOS 26.0, *) {
             Color.clear.glassEffect(.regular.tint(MorganizerTheme.ColorToken.glassTint), in: shape)
         } else {
-            shape.fill(.ultraThinMaterial)
+            shape.fill(.regularMaterial)
         }
     }
 }

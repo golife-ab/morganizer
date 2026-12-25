@@ -15,7 +15,7 @@ struct MorganizerGlassModifier<S: Shape>: ViewModifier {
                     .overlay(shape.fill(.white.opacity(hovering ? 0.05 : 0)))
             }
             .overlay {
-                shape.stroke(.white.opacity(0.10), lineWidth: 1 / displayScale)
+                shape.stroke(MorganizerTheme.specularBorder, lineWidth: 1 / displayScale)
                     .allowsHitTesting(false)
             }
         if interactive {
@@ -45,7 +45,24 @@ extension View {
     }
 
     func morganizerGlassRow(interactive: Bool = false) -> some View {
-        morganizerGlassCard(interactive: interactive)
+        modifier(RowHighlight(interactive: interactive))
+    }
+}
+
+private struct RowHighlight: ViewModifier {
+    let interactive: Bool
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .background {
+                RoundedRectangle(cornerRadius: MorganizerTheme.Radius.button)
+                    .fill(MorganizerTheme.ColorToken.hoverFill)
+                    .opacity(hovering && interactive ? 1 : 0)
+            }
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
 

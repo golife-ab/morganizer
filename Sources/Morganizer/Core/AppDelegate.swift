@@ -87,7 +87,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let view = SettingsRootView(settings: settings, registry: registry)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 460, height: 340),
+                contentRect: NSRect(origin: .zero, size: SettingsRootView.size),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false

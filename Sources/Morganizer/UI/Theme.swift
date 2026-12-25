@@ -33,7 +33,7 @@ public enum MorganizerTheme {
         public static let liveTop: CGFloat = 10
         public static let liveBottom: CGFloat = 14
         public static let expandedTop: CGFloat = 14
-        public static let expandedBottom: CGFloat = 24
+        public static let expandedBottom: CGFloat = 32
         public static let innerSurface: CGFloat = 16
     }
 
@@ -52,9 +52,9 @@ public enum MorganizerTheme {
     }
 
     // Keep the animated silhouette within the top-anchored panel, even at peak velocity.
-    public static let openSpring = Animation.spring(response: 0.36, dampingFraction: 1)
-    public static let closeSpring = Animation.spring(response: 0.30, dampingFraction: 1)
-    public static let liveSpring = Animation.spring(response: 0.34, dampingFraction: 1)
+    public static let openSpring = Animation.spring(response: 0.39, dampingFraction: 0.92)
+    public static let closeSpring = Animation.spring(response: 0.31, dampingFraction: 0.94)
+    public static let liveSpring = Animation.spring(response: 0.34, dampingFraction: 0.9)
     public static let spring = openSpring
     public static let panelCollapseDelay: TimeInterval = 0.42
     public static let hoverEnterDelay: TimeInterval = 0.10
@@ -62,9 +62,13 @@ public enum MorganizerTheme {
 
     public static var specularBorder: LinearGradient {
         LinearGradient(
-            colors: [ColorToken.specularTop, ColorToken.specularBottom],
-            startPoint: .top,
-            endPoint: .bottom
+            stops: [
+                .init(color: ColorToken.specularTop, location: 0),
+                .init(color: ColorToken.specularBottom, location: 0.62),
+                .init(color: .white.opacity(0.14), location: 1)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 }
