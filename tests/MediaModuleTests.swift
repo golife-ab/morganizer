@@ -41,23 +41,26 @@ final class NowPlayingProbeTests: XCTestCase {
 
     func testParseProbeResultPaused() {
         let probe = NowPlayingProbe(runner: MockScriptRunner())
-        let snapshot = probe.parseProbeResult("Song\tSinger\tLP\tpaused", client: .spotify)
+        let snapshot = probe.parseProbeResult("Song\tSinger\tLP\tpaused", client: .streaming)
         XCTAssertEqual(snapshot?.isPlaying, false)
-        XCTAssertEqual(snapshot?.client, .spotify)
+        XCTAssertEqual(snapshot?.client, .streaming)
     }
 
     func testPrefersPlayingClient() {
         let apps = MockPlaybackAppRunning()
-        apps.runningClients = [.music, .spotify]
+        apps.runningClients = [.music, .streaming]
         let runner = MockScriptRunner(responses: [
             "Music": "Alpha\tA\tAL\tpaused",
-            "Spotify": "Beta\tB\tBL\tplaying"
+            PlaybackClient.streaming.bundleIdentifier: "Beta\tB\tBL\tplaying"
         ])
         let probe = NowPlayingProbe(runner: runner, appRunning: apps)
         let snapshot = probe.currentSnapshot()
         XCTAssertEqual(snapshot.title, "Beta")
         XCTAssertTrue(snapshot.isPlaying)
-        XCTAssertEqual(snapshot.client, .spotify)
+        XCTAssertEqual(snapshot.client, .streaming)
+        probe.nextTrack(snapshot: snapshot)
+        XCTAssertTrue(runner.scriptsRun.last?.contains("tell application id \"\(PlaybackClient.streaming.bundleIdentifier)\"") == true)
+        XCTAssertTrue(runner.scriptsRun.last?.contains("next track") == true)
     }
 
     func testIdleWhenNoPlayers() {
@@ -167,7 +170,7 @@ final class MediaModuleTests: XCTestCase {
 final class PlaybackClientTests: XCTestCase {
     func testBundleIdentifiers() {
         XCTAssertEqual(PlaybackClient.music.bundleIdentifier, "com.apple.Music")
-        XCTAssertEqual(PlaybackClient.spotify.bundleIdentifier, "com.spotify.client")
+        XCTAssertNotEqual(PlaybackClient.streaming.bundleIdentifier, PlaybackClient.music.bundleIdentifier)
     }
 }
 

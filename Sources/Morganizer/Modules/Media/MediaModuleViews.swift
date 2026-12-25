@@ -44,7 +44,7 @@ struct MediaExpandedView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             if snapshot.isIdle {
-                Text("Open Music or Spotify to control playback from the island.")
+                Text("Start playback in a supported music app to control it here.")
                     .font(.system(size: 12))
                     .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             } else {
@@ -73,7 +73,7 @@ struct MediaExpandedView: View {
     private var clientLabel: String {
         switch snapshot.client {
         case .music: return "Music"
-        case .spotify: return "Spotify"
+        case .streaming: return "Streaming"
         }
     }
 
@@ -140,7 +140,7 @@ struct MediaSettingsView: View {
         VStack(alignment: .leading, spacing: MorganizerTheme.Spacing.sm) {
             Text("Media")
                 .font(.headline)
-            Text("Uses Music, Spotify, and system audio output APIs. Playback control requires the corresponding app to be running.")
+            Text("Control a running music player and switch the system audio output.")
                 .font(.subheadline)
                 .foregroundStyle(MorganizerTheme.ColorToken.secondaryText)
             Text("Refresh interval: \(Int(pollInterval))s")
