@@ -19,6 +19,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         configureHotkey()
         registry.register(MediaModule())
         registry.register(NotesModule())
+        registry.register(ClipboardModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
     }
