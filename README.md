@@ -1,6 +1,6 @@
 # Morganizer
 
-**Morganizer** (`se.golife.morganizer`) is a modular macOS menu-bar utility by [GoLife AB](https://golife.se). It presents a compact floating island near the display notch with an expandable hub. Independent feature modules plug into a thin core without coupling to one another.
+**Morganizer** (`se.golife.morganizer`) is a modular macOS menu-bar utility by [GoLife AB](https://golife.se). Learn more and download at [golife.se/morganizer](https://golife.se/morganizer).
 
 This repository is **clean-room**: all implementation is written from first principles using Apple documentation and public macOS APIs only.
 
