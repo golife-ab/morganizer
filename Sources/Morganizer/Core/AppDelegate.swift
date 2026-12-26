@@ -33,6 +33,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         registry.register(WindowUndoModule())
         registry.register(WindowControlModule())
         registry.register(SystemModule())
+        registry.register(ScrollModule())
         registry.startAll()
         LaunchAtLogin.syncFromSettings(settings)
         configureAccessibilitySetup()

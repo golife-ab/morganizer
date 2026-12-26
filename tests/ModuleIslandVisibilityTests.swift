@@ -11,6 +11,7 @@ final class ModuleIslandVisibilityTests: XCTestCase {
         XCTAssertTrue(WindowUndoModule().runsOutsideExpandedIsland)
         XCTAssertTrue(WindowControlModule().runsOutsideExpandedIsland)
         XCTAssertTrue(SystemModule().runsOutsideExpandedIsland)
+        XCTAssertTrue(ScrollModule().runsOutsideExpandedIsland)
     }
 
     func testNotesIsIslandOnly() {
