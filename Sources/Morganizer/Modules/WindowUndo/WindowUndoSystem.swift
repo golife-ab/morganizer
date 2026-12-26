@@ -21,7 +21,7 @@ public final class SystemWindowUndoBridge: WindowUndoSystemBridging {
     private var onEvent: ((WindowUndoCapture) -> Void)?
     private var workspaceObservers: [NSObjectProtocol] = []
     private let accessibilityMonitor = WindowUndoAccessibilityMonitor()
-    private var trustPollTimer: Timer?
+    private var trustPollTimer: RepeatingTimer?
     private var lastTrusted = false
 
     public init(

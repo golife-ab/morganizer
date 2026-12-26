@@ -27,6 +27,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         configureMainMenu()
         configureMenuBar()
         configureHotkey()
+        LifecycleObserver.shared.start()
         registry.register(MediaModule())
         registry.register(NotesModule())
         registry.register(ClipboardModule())
@@ -46,6 +47,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationWillTerminate(_ notification: Notification) {
         islandController?.stop()
         registry.stopAll()
+        LifecycleObserver.shared.stop()
         hotkey.unregister()
     }
 

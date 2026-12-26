@@ -18,7 +18,7 @@ public final class MediaModule: MorganizerModule {
 
     private let probe: NowPlayingProbe
     private let audioCatalog: AudioOutputCatalog
-    private var pollTimer: Timer?
+    private var pollTimer: RepeatingTimer?
     private let pollInterval: TimeInterval
     private(set) var currentPollInterval: TimeInterval
     private let workQueue = DispatchQueue(label: "se.golife.morganizer.media.work", qos: .utility)

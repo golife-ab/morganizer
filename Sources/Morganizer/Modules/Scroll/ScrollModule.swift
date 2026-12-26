@@ -25,7 +25,7 @@ public final class ScrollModule: MorganizerModule {
     private let accessibility: ScrollAccessibilityTrustChecking
     private let defaults: UserDefaults
     private var isRunning = false
-    private var trustPollTimer: Timer?
+    private var trustPollTimer: RepeatingTimer?
 
     public init(
         tap: ScrollEventTapping = ScrollWheelEventTap(),

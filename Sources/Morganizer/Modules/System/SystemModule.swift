@@ -44,9 +44,9 @@ public final class SystemModule: MorganizerModule {
     private var refreshInFlight = false
     private var processRefreshInFlight = false
     private var isRunning = false
-    private var pollTimer: Timer?
-    private var processPollTimer: Timer?
-    private var cleaningTimer: Timer?
+    private var pollTimer: RepeatingTimer?
+    private var processPollTimer: RepeatingTimer?
+    private var cleaningTimer: RepeatingTimer?
     private var holdWorkItem: DispatchWorkItem?
     private var holdStartedAt: Date?
     private var latestProcessSamples: [SystemProcessSample] = []
@@ -416,7 +416,7 @@ public final class SystemModule: MorganizerModule {
 
     private func ensureCleaningTimer() {
         guard cleaningTimer == nil else { return }
-        cleaningTimer = RepeatingTimer.schedule(interval: 1) { [weak self] in
+        cleaningTimer = RepeatingTimer.schedule(interval: 1, pausesWhenInactive: false) { [weak self] in
             self?.tickKeyboardCleaning()
         }
     }

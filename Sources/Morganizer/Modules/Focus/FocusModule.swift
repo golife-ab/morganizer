@@ -19,8 +19,8 @@ public final class FocusModule: MorganizerModule {
     @Published private(set) var calendarAccessNotDetermined = true
 
     private let calendarProbe: FocusCalendarProviding
-    private var tickTimer: Timer?
-    private var calendarTimer: Timer?
+    private var tickTimer: RepeatingTimer?
+    private var calendarTimer: RepeatingTimer?
     private var timerEndDate: Date?
     private let calendarPollInterval: TimeInterval
     private let workQueue = DispatchQueue(label: "se.golife.morganizer.focus.calendar", qos: .utility)

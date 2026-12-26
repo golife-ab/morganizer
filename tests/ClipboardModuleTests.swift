@@ -214,6 +214,38 @@ final class ClipboardModuleTests: XCTestCase {
         XCTAssertTrue(module.isEnabled)
     }
 
+    func testDefaultIdlePollIntervalIsOneSecond() {
+        XCTAssertEqual(ClipboardModule.defaultPollInterval, 1.0)
+        let module = ClipboardModule(pasteboard: MockPasteboard())
+        XCTAssertEqual(module.idlePollInterval, 1.0)
+    }
+
+    func testPausesIdlePollingDuringLockAndKeepsImmediatePoll() {
+        let pasteboard = MockPasteboard()
+        let lifecycle = LifecycleObserver()
+        let module = ClipboardModule(
+            pasteboard: pasteboard,
+            pollInterval: 0.05,
+            lifecycle: lifecycle
+        )
+        module.shortcutEnabled = false
+        module.currentSource = { ClipboardSource(name: "Editor", bundleID: "test.editor") }
+        module.start()
+        defer { module.stop() }
+
+        lifecycle.handle(.screenDidLock)
+        pasteboard.simulateCopy(text: "during lock")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertTrue(module.entries.isEmpty)
+
+        module.pollPasteboard()
+        XCTAssertEqual(module.entries.map(\.text), ["during lock"])
+
+        pasteboard.simulateCopy(text: "after immediate")
+        lifecycle.handle(.screenDidUnlock)
+        XCTAssertEqual(module.entries.map(\.text), ["after immediate", "during lock"])
+    }
+
     func testUnchangedPasteboardSkipsFrontmostSourceLookup() {
         let pasteboard = MockPasteboard()
         let module = ClipboardModule(pasteboard: pasteboard, pollInterval: 10_000)
