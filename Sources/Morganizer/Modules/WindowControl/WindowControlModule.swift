@@ -193,10 +193,8 @@ public final class WindowControlModule: MorganizerModule {
 
     private func startTrustPoll() {
         trustPollTimer?.invalidate()
-        let timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        trustPollTimer = RepeatingTimer.schedule(interval: 2.0) { [weak self] in
             self?.refreshAccessibilityStatus()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        trustPollTimer = timer
     }
 }

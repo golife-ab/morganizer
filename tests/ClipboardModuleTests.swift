@@ -214,6 +214,28 @@ final class ClipboardModuleTests: XCTestCase {
         XCTAssertTrue(module.isEnabled)
     }
 
+    func testUnchangedPasteboardSkipsFrontmostSourceLookup() {
+        let pasteboard = MockPasteboard()
+        let module = ClipboardModule(pasteboard: pasteboard, pollInterval: 10_000)
+        var sourceLookups = 0
+        module.currentSource = {
+            sourceLookups += 1
+            return ClipboardSource(name: "Editor", bundleID: "test.editor")
+        }
+
+        module.pollPasteboard()
+        XCTAssertEqual(sourceLookups, 0)
+        XCTAssertTrue(module.entries.isEmpty)
+
+        pasteboard.simulateCopy(text: "Copied")
+        module.pollPasteboard()
+        XCTAssertEqual(sourceLookups, 1)
+        XCTAssertEqual(module.entries.map(\.text), ["Copied"])
+
+        module.pollPasteboard()
+        XCTAssertEqual(sourceLookups, 1)
+    }
+
     func testIngestsTextWhenChangeCountAdvances() {
         let pasteboard = MockPasteboard()
         let suite = "clipboard.\(UUID().uuidString)"

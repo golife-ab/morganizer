@@ -131,11 +131,9 @@ public final class SystemWindowUndoBridge: WindowUndoSystemBridging {
     }
 
     private func startTrustPoll() {
-        let timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        trustPollTimer = RepeatingTimer.schedule(interval: 2.0) { [weak self] in
             self?.pollTrust()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        trustPollTimer = timer
     }
 
     private func pollTrust() {

@@ -344,11 +344,9 @@ public final class SystemModule: MorganizerModule {
             guard let self, self.metricsPanelVisible, self.isRunning else { return }
             self.refresh()
         }
-        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+        pollTimer = RepeatingTimer.schedule(interval: pollInterval) { [weak self] in
             self?.refresh()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     private func stopMetricsPolling() {
@@ -368,11 +366,9 @@ public final class SystemModule: MorganizerModule {
         guard processPollTimer == nil else { return }
         processInspectionActive = true
         refreshProcesses()
-        let timer = Timer.scheduledTimer(withTimeInterval: processPollInterval, repeats: true) { [weak self] _ in
+        processPollTimer = RepeatingTimer.schedule(interval: processPollInterval) { [weak self] in
             self?.refreshProcesses()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        processPollTimer = timer
     }
 
     private func stopProcessInspection() {
@@ -420,11 +416,9 @@ public final class SystemModule: MorganizerModule {
 
     private func ensureCleaningTimer() {
         guard cleaningTimer == nil else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        cleaningTimer = RepeatingTimer.schedule(interval: 1) { [weak self] in
             self?.tickKeyboardCleaning()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        cleaningTimer = timer
     }
 
     private func tickKeyboardCleaning() {

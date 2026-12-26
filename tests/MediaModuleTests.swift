@@ -172,6 +172,33 @@ final class NowPlayingProbeTests: XCTestCase {
         XCTAssertFalse(runner.scriptsRun.contains { $0.contains("set running") })
         XCTAssertFalse(runner.scriptsRun.contains { $0.contains("System Events") })
     }
+
+    func testSystemAppleScriptRunnerCompilesEachSourceOnce() {
+        let runner = SystemAppleScriptRunner()
+        XCTAssertEqual(runner.run(source: "return \"pong\""), "pong")
+        XCTAssertEqual(runner.compileCount, 1)
+        XCTAssertEqual(runner.run(source: "return \"pong\""), "pong")
+        XCTAssertEqual(runner.compileCount, 1)
+        XCTAssertEqual(runner.run(source: "return \"ping\""), "ping")
+        XCTAssertEqual(runner.compileCount, 2)
+    }
+
+    func testSystemAppleScriptRunnerCachesCompileFailures() {
+        let runner = SystemAppleScriptRunner()
+        XCTAssertNil(runner.run(source: "this is not valid AppleScript !!!"))
+        XCTAssertEqual(runner.compileCount, 1)
+        XCTAssertNil(runner.run(source: "this is not valid AppleScript !!!"))
+        XCTAssertEqual(runner.compileCount, 1)
+    }
+
+    func testStreamingDiscoveryIsCachedUntilReset() {
+        SystemPlaybackAppRunning.resetStreamingCacheForTests()
+        _ = SystemPlaybackAppRunning.streamingIdentifier
+        XCTAssertEqual(SystemPlaybackAppRunning.streamingDiscoveryCount, 1)
+        _ = SystemPlaybackAppRunning.streamingIdentifier
+        _ = SystemPlaybackAppRunning().runningIdentifier(for: .streaming)
+        XCTAssertEqual(SystemPlaybackAppRunning.streamingDiscoveryCount, 1)
+    }
 }
 
 final class MediaModuleTests: XCTestCase {
@@ -211,6 +238,38 @@ final class MediaModuleTests: XCTestCase {
         _ = module.compactContent()
         _ = module.expandedContent()
         _ = module.settingsContent()
+    }
+
+    func testIdleAndPausedPollingBacksOffFromPlayingCadence() {
+        XCTAssertEqual(
+            MediaModule.pollInterval(for: NowPlayingSnapshot(
+                title: "Live", artist: "Band", album: "Set", isPlaying: true, client: .music
+            ), base: 2),
+            2
+        )
+        XCTAssertEqual(
+            MediaModule.pollInterval(for: NowPlayingSnapshot(
+                title: "Live", artist: "Band", album: "Set", isPlaying: false, client: .music
+            ), base: 2),
+            4
+        )
+        XCTAssertEqual(MediaModule.pollInterval(for: .idle, base: 2), 8)
+    }
+
+    func testRefreshBacksOffWhenIdle() {
+        let module = MediaModule(
+            probe: NowPlayingProbe(runner: MockScriptRunner(), appRunning: MockPlaybackAppRunning()),
+            pollInterval: 2
+        )
+        module.start()
+        let idle = expectation(description: "idle cadence")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            XCTAssertTrue(module.nowPlaying.isIdle)
+            XCTAssertEqual(module.currentPollInterval, 8)
+            module.stop()
+            idle.fulfill()
+        }
+        wait(for: [idle], timeout: 2)
     }
 
     func testLiveCompactActivityOnlyWhilePlaying() {

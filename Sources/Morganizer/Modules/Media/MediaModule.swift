@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import SwiftUI
@@ -19,6 +20,7 @@ public final class MediaModule: MorganizerModule {
     private let audioCatalog: AudioOutputCatalog
     private var pollTimer: Timer?
     private let pollInterval: TimeInterval
+    private(set) var currentPollInterval: TimeInterval
     private let workQueue = DispatchQueue(label: "se.golife.morganizer.media.work", qos: .utility)
     private let refreshLock = NSLock()
     private var refreshInFlight = false
@@ -26,6 +28,10 @@ public final class MediaModule: MorganizerModule {
     private let artworkLoader = ArtworkLoader()
     private var artworkTask: Task<Void, Never>?
     private var stopped = false
+    private var workspaceObservers: [NSObjectProtocol] = []
+
+    static let pausedPollFactor: TimeInterval = 2
+    static let idlePollFactor: TimeInterval = 4
 
     public init(
         probe: NowPlayingProbe = NowPlayingProbe(),
@@ -35,26 +41,69 @@ public final class MediaModule: MorganizerModule {
         self.probe = probe
         self.audioCatalog = audioCatalog
         self.pollInterval = pollInterval
+        self.currentPollInterval = pollInterval
     }
 
     public func start() {
         guard pollTimer == nil else { return }
         stopped = false
+        observeWorkspace()
+        schedulePollTimer(interval: pollInterval)
         refresh()
-        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     public func stop() {
         pollTimer?.invalidate()
         pollTimer = nil
+        removeWorkspaceObservers()
         stopped = true
         artworkTask?.cancel()
         artworkTask = nil
         artwork = nil
+    }
+
+    static func pollInterval(for snapshot: NowPlayingSnapshot, base: TimeInterval) -> TimeInterval {
+        if snapshot.isPlaying { return base }
+        if snapshot.isIdle { return base * idlePollFactor }
+        return base * pausedPollFactor
+    }
+
+    private func schedulePollTimer(interval: TimeInterval) {
+        pollTimer?.invalidate()
+        currentPollInterval = interval
+        pollTimer = RepeatingTimer.schedule(interval: interval) { [weak self] in
+            self?.refresh()
+        }
+    }
+
+    private func observeWorkspace() {
+        guard workspaceObservers.isEmpty else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        let refreshOnChange: (Notification) -> Void = { [weak self] _ in
+            self?.refresh()
+        }
+        workspaceObservers = [
+            center.addObserver(
+                forName: NSWorkspace.didLaunchApplicationNotification,
+                object: nil,
+                queue: .main,
+                using: refreshOnChange
+            ),
+            center.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification,
+                object: nil,
+                queue: .main,
+                using: refreshOnChange
+            )
+        ]
+    }
+
+    private func removeWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in workspaceObservers {
+            center.removeObserver(observer)
+        }
+        workspaceObservers = []
     }
 
     public func compactContent() -> some View {
@@ -97,12 +146,20 @@ public final class MediaModule: MorganizerModule {
                     if self.outputDevices != devices {
                         self.outputDevices = devices
                     }
+                    self.updatePollCadence(for: snapshot)
                 }
                 self.refreshLock.lock()
                 self.refreshInFlight = false
                 self.refreshLock.unlock()
             }
         }
+    }
+
+    private func updatePollCadence(for snapshot: NowPlayingSnapshot) {
+        guard pollTimer != nil else { return }
+        let next = Self.pollInterval(for: snapshot, base: pollInterval)
+        guard next != currentPollInterval else { return }
+        schedulePollTimer(interval: next)
     }
 
     @MainActor

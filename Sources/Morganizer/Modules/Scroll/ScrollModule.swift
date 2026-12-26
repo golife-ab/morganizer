@@ -129,11 +129,9 @@ public final class ScrollModule: MorganizerModule {
 
     private func startTrustPoll() {
         guard trustPollTimer == nil else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.85, repeats: true) { [weak self] _ in
+        trustPollTimer = RepeatingTimer.schedule(interval: 0.85) { [weak self] in
             self?.refreshAccessibilityStatus()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        trustPollTimer = timer
     }
 
     private func stopTrustPoll() {
