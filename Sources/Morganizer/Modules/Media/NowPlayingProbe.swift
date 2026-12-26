@@ -10,7 +10,14 @@ public extension AppleScriptRunning {
     func artwork(source: String) -> (track: String, data: Data)? { nil }
 }
 
-public struct SystemAppleScriptRunner: AppleScriptRunning {
+/// Compiles each distinct AppleScript once and reuses it. `NSAppleScript` is not
+/// thread-safe, so compile and execute stay under one lock for the media work queue.
+public final class SystemAppleScriptRunner: AppleScriptRunning, @unchecked Sendable {
+    private let lock = NSLock()
+    private var compiledScripts: [String: NSAppleScript] = [:]
+    private var failedSources: Set<String> = []
+    private(set) var compileCount = 0
+
     public init() {}
 
     public func run(source: String) -> String? {
@@ -25,11 +32,30 @@ public struct SystemAppleScriptRunner: AppleScriptRunning {
     }
 
     private func execute(_ source: String) -> NSAppleEventDescriptor? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let script = compiledScript(for: source) else { return nil }
         var error: NSDictionary?
-        guard let script = NSAppleScript(source: source) else { return nil }
         let output = script.executeAndReturnError(&error)
         if error != nil { return nil }
         return output
+    }
+
+    private func compiledScript(for source: String) -> NSAppleScript? {
+        if let cached = compiledScripts[source] { return cached }
+        if failedSources.contains(source) { return nil }
+        compileCount += 1
+        guard let script = NSAppleScript(source: source) else {
+            failedSources.insert(source)
+            return nil
+        }
+        var error: NSDictionary?
+        guard script.compileAndReturnError(&error) else {
+            failedSources.insert(source)
+            return nil
+        }
+        compiledScripts[source] = script
+        return script
     }
 }
 

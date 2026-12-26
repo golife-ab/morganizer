@@ -35,10 +35,7 @@ public final class TimerAccessibilitySetupScheduler: AccessibilitySetupTimerSche
         interval: TimeInterval,
         _ handler: @escaping () -> Void
     ) -> AccessibilitySetupTimerCancelling {
-        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
-            handler()
-        }
-        RunLoop.main.add(timer, forMode: .common)
+        let timer = RepeatingTimer.schedule(interval: interval, handler: handler)
         return TimerCanceller(timer: timer)
     }
 }

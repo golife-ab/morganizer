@@ -41,11 +41,9 @@ public final class HUDModule: MorganizerModule {
         guard pollTimer == nil else { return }
         isRunning = true
         refresh()
-        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+        pollTimer = RepeatingTimer.schedule(interval: pollInterval) { [weak self] in
             self?.refresh()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     public func stop() {

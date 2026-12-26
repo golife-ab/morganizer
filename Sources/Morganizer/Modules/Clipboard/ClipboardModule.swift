@@ -95,11 +95,9 @@ public final class ClipboardModule: MorganizerModule {
     public func start() {
         guard pollTimer == nil else { return }
         lastObservedChangeCount = pasteboard.changeCount
-        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+        pollTimer = RepeatingTimer.schedule(interval: pollInterval) { [weak self] in
             self?.pollPasteboard()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
         previousSource = currentSource()
         activationObserver = NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.didActivateApplicationNotification)
@@ -152,11 +150,8 @@ public final class ClipboardModule: MorganizerModule {
     }
 
     func pollPasteboard() {
+        guard pasteboard.changeCount != lastObservedChangeCount else { return }
         let source = currentSource()
-        guard pasteboard.changeCount != lastObservedChangeCount else {
-            previousSource = source
-            return
-        }
         pollPasteboard(source: source, outgoing: nil)
     }
 

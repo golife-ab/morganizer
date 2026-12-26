@@ -12,7 +12,7 @@ public extension PlaybackAppRunning {
     }
 }
 
-public struct SystemPlaybackAppRunning: PlaybackAppRunning {
+public final class SystemPlaybackAppRunning: PlaybackAppRunning, @unchecked Sendable {
     public init() {}
 
     public func isRunning(client: PlaybackClient) -> Bool {
@@ -27,15 +27,7 @@ public struct SystemPlaybackAppRunning: PlaybackAppRunning {
 
     // Only target a running client that declares the scripting vocabulary we use.
     static var streamingIdentifier: String? {
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            guard let id = app.bundleIdentifier, id.hasSuffix(".client"),
-                  let url = app.bundleURL, let bundle = Bundle(url: url),
-                  let resource = bundle.urls(forResourcesWithExtension: "sdef", subdirectory: nil)?.first,
-                  let dictionary = try? String(contentsOf: resource, encoding: .utf8),
-                  supportsPlayback(id: id, dictionary: dictionary) else { continue }
-            return id
-        }
-        return nil
+        StreamingAppCache.shared.identifier()
     }
 
     static func supportsPlayback(id: String, dictionary: String) -> Bool {
@@ -43,5 +35,92 @@ public struct SystemPlaybackAppRunning: PlaybackAppRunning {
             ["current track", "player state", "next track", "previous track"].allSatisfy {
                 dictionary.contains("name=\"\($0)\"")
             }
+    }
+
+    static var streamingDiscoveryCount: Int {
+        StreamingAppCache.shared.discoveryCount
+    }
+
+    static func resetStreamingCacheForTests() {
+        StreamingAppCache.shared.reset()
+    }
+}
+
+/// Caches the streaming `.sdef` scan until a regular app launches or terminates.
+private final class StreamingAppCache: @unchecked Sendable {
+    static let shared = StreamingAppCache()
+
+    private let lock = NSLock()
+    private var cachedIdentifier: String??
+    private var observers: [NSObjectProtocol] = []
+    private(set) var discoveryCount = 0
+
+    private init() {
+        let center = NSWorkspace.shared.notificationCenter
+        let invalidate: (Notification) -> Void = { [weak self] _ in
+            self?.invalidate()
+        }
+        observers = [
+            center.addObserver(
+                forName: NSWorkspace.didLaunchApplicationNotification,
+                object: nil,
+                queue: nil,
+                using: invalidate
+            ),
+            center.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification,
+                object: nil,
+                queue: nil,
+                using: invalidate
+            )
+        ]
+    }
+
+    func identifier() -> String? {
+        lock.lock()
+        if let cachedIdentifier {
+            let value = cachedIdentifier
+            lock.unlock()
+            if let value, NSRunningApplication.runningApplications(withBundleIdentifier: value).isEmpty {
+                invalidate()
+                return identifier()
+            }
+            return value
+        }
+        lock.unlock()
+
+        let found = discover()
+        lock.lock()
+        cachedIdentifier = .some(found)
+        lock.unlock()
+        return found
+    }
+
+    func reset() {
+        lock.lock()
+        cachedIdentifier = nil
+        discoveryCount = 0
+        lock.unlock()
+    }
+
+    private func invalidate() {
+        lock.lock()
+        cachedIdentifier = nil
+        lock.unlock()
+    }
+
+    private func discover() -> String? {
+        lock.lock()
+        discoveryCount += 1
+        lock.unlock()
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            guard let id = app.bundleIdentifier, id.hasSuffix(".client"),
+                  let url = app.bundleURL, let bundle = Bundle(url: url),
+                  let resource = bundle.urls(forResourcesWithExtension: "sdef", subdirectory: nil)?.first,
+                  let dictionary = try? String(contentsOf: resource, encoding: .utf8),
+                  SystemPlaybackAppRunning.supportsPlayback(id: id, dictionary: dictionary) else { continue }
+            return id
+        }
+        return nil
     }
 }

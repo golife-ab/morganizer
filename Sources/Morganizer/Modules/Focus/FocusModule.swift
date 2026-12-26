@@ -39,11 +39,9 @@ public final class FocusModule: MorganizerModule {
     public func start() {
         refreshCalendar()
         guard calendarTimer == nil else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: calendarPollInterval, repeats: true) { [weak self] _ in
+        calendarTimer = RepeatingTimer.schedule(interval: calendarPollInterval) { [weak self] in
             self?.refreshCalendar()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        calendarTimer = timer
         if phase == .running {
             ensureTickTimer()
         }
@@ -171,11 +169,9 @@ public final class FocusModule: MorganizerModule {
 
     private func ensureTickTimer() {
         guard tickTimer == nil else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        tickTimer = RepeatingTimer.schedule(interval: 1) { [weak self] in
             self?.advanceTimerTick()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        tickTimer = timer
     }
 
     private func stopTickTimer() {
