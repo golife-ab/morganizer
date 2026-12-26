@@ -16,7 +16,7 @@ public final class HUDModule: MorganizerModule {
 
     private let volumeController: VolumeControlling
     private let brightnessController: BrightnessControlling
-    private var pollTimer: Timer?
+    private var pollTimer: RepeatingTimer?
     private let pollInterval: TimeInterval
     private let workQueue = DispatchQueue(label: "se.golife.morganizer.hud.work", qos: .utility)
     private let refreshLock = NSLock()

@@ -41,9 +41,9 @@ public final class TimerAccessibilitySetupScheduler: AccessibilitySetupTimerSche
 }
 
 private final class TimerCanceller: AccessibilitySetupTimerCancelling {
-    private var timer: Timer?
+    private var timer: RepeatingTimer?
 
-    init(timer: Timer) {
+    init(timer: RepeatingTimer) {
         self.timer = timer
     }
 

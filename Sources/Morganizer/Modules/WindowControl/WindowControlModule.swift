@@ -18,7 +18,7 @@ public final class WindowControlModule: MorganizerModule {
     private let store: WindowControlShortcutStore
     private var isRunning = false
     private var isRecordingShortcut = false
-    private var trustPollTimer: Timer?
+    private var trustPollTimer: RepeatingTimer?
 
     public init(
         system: WindowControlSystemBridging = SystemWindowControlBridge(),

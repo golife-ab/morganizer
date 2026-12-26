@@ -33,9 +33,12 @@ public final class ClipboardModule: MorganizerModule {
         }
     }
 
+    public static let defaultPollInterval: TimeInterval = 1.0
+
     private let pasteboard: PasteboardReading
     private let defaults: UserDefaults
-    private var pollTimer: Timer?
+    private let lifecycle: LifecycleObserver
+    private var pollTimer: RepeatingTimer?
     private let pollInterval: TimeInterval
     private var lastObservedChangeCount: Int
     private let hotkey = GlobalHotkey(signature: 0x4D52_4342) // MRCB
@@ -51,10 +54,12 @@ public final class ClipboardModule: MorganizerModule {
     public init(
         pasteboard: PasteboardReading = SystemPasteboardReader(),
         defaults: UserDefaults = .standard,
-        pollInterval: TimeInterval = 0.5
+        pollInterval: TimeInterval = ClipboardModule.defaultPollInterval,
+        lifecycle: LifecycleObserver = .shared
     ) {
         self.pasteboard = pasteboard
         self.defaults = defaults
+        self.lifecycle = lifecycle
         self.pollInterval = pollInterval
         shortcutEnabled = defaults.object(forKey: Self.shortcutKey) as? Bool ?? true
         excludedApps = defaults.stringArray(forKey: Self.exclusionsKey) ?? []
@@ -92,10 +97,12 @@ public final class ClipboardModule: MorganizerModule {
         entries.first(where: { !$0.text.isEmpty })?.text
     }
 
+    var idlePollInterval: TimeInterval { pollInterval }
+
     public func start() {
         guard pollTimer == nil else { return }
         lastObservedChangeCount = pasteboard.changeCount
-        pollTimer = RepeatingTimer.schedule(interval: pollInterval) { [weak self] in
+        pollTimer = RepeatingTimer.schedule(interval: pollInterval, lifecycle: lifecycle) { [weak self] in
             self?.pollPasteboard()
         }
         previousSource = currentSource()
