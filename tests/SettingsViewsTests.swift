@@ -5,7 +5,7 @@ import XCTest
 
 final class SettingsViewsTests: XCTestCase {
     func testSettingsRootViewKeepsWindowSizeWithQuitFooter() {
-        let view = SettingsRootView(settings: SettingsStore.shared, registry: ModuleRegistry.shared)
+        let view = SettingsRootView(settings: SettingsStore.shared, registry: ModuleRegistry.shared, appUpdater: AppUpdater.shared)
         let hosting = NSHostingView(rootView: view)
         hosting.frame = NSRect(origin: .zero, size: SettingsRootView.size)
         hosting.layoutSubtreeIfNeeded()

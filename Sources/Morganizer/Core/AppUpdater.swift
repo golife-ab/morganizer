@@ -15,8 +15,11 @@ final class AppUpdater: ObservableObject {
     var updater: SPUUpdater { controller.updater }
 
     private init() {
+        // Unit tests render Settings with the shared updater. Starting Sparkle inside
+        // the test runner leaves the main queue stalled, so keep it stopped under XCTest.
+        let isRunningTests = NSClassFromString("XCTestCase") != nil
         controller = SPUStandardUpdaterController(
-            startingUpdater: true,
+            startingUpdater: !isRunningTests,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
