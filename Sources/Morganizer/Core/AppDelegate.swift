@@ -1,11 +1,13 @@
 import AppKit
 import Combine
+import Sparkle
 import SwiftUI
 
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsStore.shared
     private let registry = ModuleRegistry.shared
     private let hotkey = GlobalHotkey()
+    private let appUpdater = AppUpdater.shared
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var accessibilitySetupWindow: AccessibilitySetupWindowController?
@@ -22,6 +24,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpenSettings: { [weak self] in self?.openSettings() }
         )
         islandController?.show()
+        configureMainMenu()
         configureMenuBar()
         configureHotkey()
         registry.register(MediaModule())
@@ -79,12 +82,39 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Set Up Accessibility…", action: #selector(openAccessibilitySetup), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
+        menu.addItem(checkForUpdatesMenuItem())
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Morganizer", action: #selector(quit), keyEquivalent: "q"))
-        for item in menu.items {
+        for item in menu.items where item.action != #selector(SPUStandardUpdaterController.checkForUpdates(_:)) {
             item.target = self
         }
         statusItem?.menu = menu
+    }
+
+    private func configureMainMenu() {
+        let mainMenu = NSMenu()
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(checkForUpdatesMenuItem())
+        appMenu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit Morganizer", action: #selector(quit), keyEquivalent: "q"))
+        for item in appMenu.items where item.action != #selector(SPUStandardUpdaterController.checkForUpdates(_:)) {
+            item.target = self
+        }
+        appMenuItem.submenu = appMenu
+        NSApp.mainMenu = mainMenu
+    }
+
+    private func checkForUpdatesMenuItem() -> NSMenuItem {
+        let item = NSMenuItem(
+            title: "Check for Updates…",
+            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+            keyEquivalent: ""
+        )
+        item.target = appUpdater.controller
+        return item
     }
 
     @objc private func toggleIsland() {
@@ -123,7 +153,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettingsWindow() {
         if settingsWindow == nil {
-            let view = SettingsRootView(settings: settings, registry: registry)
+            let view = SettingsRootView(settings: settings, registry: registry, appUpdater: appUpdater)
             let window = NSWindow(
                 contentRect: NSRect(origin: .zero, size: SettingsRootView.size),
                 styleMask: [.titled, .closable],

@@ -53,6 +53,7 @@ jobs:
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           missing=()
@@ -61,6 +62,7 @@ jobs:
           [[ -n "${APPLE_API_KEY_P8_BASE64:-}" ]] || missing+=("APPLE_API_KEY_P8_BASE64")
           [[ -n "${APPLE_API_KEY_ID:-}" ]] || missing+=("APPLE_API_KEY_ID")
           [[ -n "${APPLE_API_ISSUER_ID:-}" ]] || missing+=("APPLE_API_ISSUER_ID")
+          [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]] || missing+=("SPARKLE_PRIVATE_KEY")
           if (( ${#missing[@]} > 0 )); then
             echo "Missing required signing secrets: ${missing[*]}"
             echo "Add them under Settings → Secrets and variables → Actions, then re-run this workflow."
@@ -142,12 +144,23 @@ jobs:
         run: |
           set -euo pipefail
           codesign --verify --deep --strict build/Morganizer.app
+          codesign --verify --strict build/Morganizer.app/Contents/Frameworks/Sparkle.framework
           codesign --verify --strict build/Morganizer.dmg
           spctl --assess --type execute build/Morganizer.app
           xcrun stapler validate build/Morganizer.app
           xcrun stapler validate build/Morganizer.dmg
+          test -d build/Morganizer.app/Contents/Frameworks/Sparkle.framework
 
-      - name: Upload DMG to GitHub Release
+      - name: Generate signed appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          chmod +x ./scripts/generate_appcast.sh
+          ./scripts/generate_appcast.sh "$TAG" build/Morganizer.dmg build/appcast.xml
+
+      - name: Upload DMG and appcast to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
@@ -156,7 +169,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "$TAG" --generate-notes
           fi
-          gh release upload "$TAG" build/Morganizer.dmg --clobber
+          gh release upload "$TAG" build/Morganizer.dmg build/appcast.xml --clobber
 
       - name: Clean up signing materials
         if: always()
