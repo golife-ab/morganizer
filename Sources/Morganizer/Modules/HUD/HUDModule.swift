@@ -132,8 +132,12 @@ public final class HUDModule: MorganizerModule {
     private func publishSnapshots(volume: HUDVolumeSnapshot, brightness: HUDBrightnessSnapshot) {
         let volumeChanged = lastVolume.map { $0 != volume } ?? false
         let brightnessChanged = lastBrightness.map { $0 != brightness } ?? false
-        self.volume = volume
-        self.brightness = brightness
+        if self.volume != volume {
+            self.volume = volume
+        }
+        if self.brightness != brightness {
+            self.brightness = brightness
+        }
         lastVolume = volume
         lastBrightness = brightness
         if volumeChanged || brightnessChanged {

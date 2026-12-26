@@ -20,6 +20,7 @@ public final class SystemModule: MorganizerModule {
     @Published private(set) var processSort: SystemProcessSort = .memory
     @Published private(set) var rankedProcesses: [SystemProcessSample] = []
     @Published private(set) var processInspectionActive = false
+    @Published private(set) var metricsPanelVisible = false
     @Published private(set) var pendingForceQuit: SystemProcessSample?
     @Published private(set) var lastTerminationFailure: String?
 
@@ -57,8 +58,8 @@ public final class SystemModule: MorganizerModule {
         sleepAssertion: SleepAssertionControlling = SystemSleepAssertion(),
         keyboardLock: KeyboardLocking = SystemKeyboardLock(),
         accessibility: AccessibilityTrustChecking = SystemAccessibilityTrust(),
-        pollInterval: TimeInterval = 1.0,
-        processPollInterval: TimeInterval = 1.5,
+        pollInterval: TimeInterval = 2.0,
+        processPollInterval: TimeInterval = 2.0,
         processListLimit: Int = 4,
         selfPID: Int32 = ProcessInfo.processInfo.processIdentifier,
         keyboardCleaningDurationSeconds: Int = 30,
@@ -91,20 +92,20 @@ public final class SystemModule: MorganizerModule {
     }
 
     public func start() {
-        guard pollTimer == nil else { return }
+        guard !isRunning else { return }
         isRunning = true
-        refresh()
-        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
-            self?.refresh()
+        if metricsPanelVisible {
+            startMetricsPolling()
+        } else {
+            // Warm the CPU tick baseline so the first visible sample is a real delta.
+            sampler.reset()
+            refresh()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     public func stop() {
         isRunning = false
-        pollTimer?.invalidate()
-        pollTimer = nil
+        stopMetricsPolling()
         refreshLock.lock()
         refreshInFlight = false
         refreshLock.unlock()
@@ -112,7 +113,7 @@ public final class SystemModule: MorganizerModule {
         unlockKeyboardCleaning()
         accessibilityNeeded = false
         keyboardLockFailed = false
-        setProcessInspectionVisible(false)
+        setSystemPanelVisible(false)
         pendingForceQuit = nil
         lastTerminationFailure = nil
     }
@@ -140,6 +141,19 @@ public final class SystemModule: MorganizerModule {
     func setProcessSort(_ sort: SystemProcessSort) {
         processSort = sort
         publishRankedProcesses()
+    }
+
+    func setSystemPanelVisible(_ visible: Bool) {
+        setMetricsPanelVisible(visible)
+        setProcessInspectionVisible(visible)
+    }
+
+    func setMetricsPanelVisible(_ visible: Bool) {
+        if visible {
+            startMetricsPolling()
+        } else {
+            stopMetricsPolling()
+        }
     }
 
     func setProcessInspectionVisible(_ visible: Bool) {
@@ -227,7 +241,9 @@ public final class SystemModule: MorganizerModule {
                     self.refreshLock.unlock()
                 }
                 guard self.isRunning else { return }
-                self.metrics = snapshot
+                if self.metrics != snapshot {
+                    self.metrics = snapshot
+                }
             }
         }
     }
@@ -318,6 +334,36 @@ public final class SystemModule: MorganizerModule {
             && !SystemProcessProtection.isProtected(pid: process.pid, name: process.name, selfPID: selfPID)
     }
 
+    private func startMetricsPolling() {
+        metricsPanelVisible = true
+        guard isRunning, pollTimer == nil else { return }
+        sampler.reset()
+        refresh()
+        // First sample after reset has no CPU delta; take a second reading quickly.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, self.metricsPanelVisible, self.isRunning else { return }
+            self.refresh()
+        }
+        let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+            self?.refresh()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pollTimer = timer
+    }
+
+    private func stopMetricsPolling() {
+        metricsPanelVisible = false
+        stopMetricsTimer()
+    }
+
+    private func stopMetricsTimer() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        refreshLock.lock()
+        refreshInFlight = false
+        refreshLock.unlock()
+    }
+
     private func startProcessInspection() {
         guard processPollTimer == nil else { return }
         processInspectionActive = true
@@ -342,11 +388,14 @@ public final class SystemModule: MorganizerModule {
     }
 
     private func publishRankedProcesses() {
-        rankedProcesses = SystemProcessListing.ranked(
+        let ranked = SystemProcessListing.ranked(
             latestProcessSamples,
             by: processSort,
             limit: processListLimit
         )
+        if rankedProcesses != ranked {
+            rankedProcesses = ranked
+        }
     }
 
     private func startKeyboardCleaning() {

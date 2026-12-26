@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import MorganizerLib
 
@@ -191,5 +192,19 @@ final class IslandViewModelTests: XCTestCase {
         model.setCompactLiveActivity(false, moduleID: "media")
         XCTAssertFalse(model.compactLiveActivity)
         XCTAssertNil(model.compactLiveModuleID)
+    }
+
+    func testCompactLiveActivityIgnoresDuplicateUpdates() {
+        let model = IslandViewModel()
+        model.setCompactLiveActivity(true, moduleID: "media")
+        var publishCount = 0
+        let cancellable = model.objectWillChange.sink { _ in
+            publishCount += 1
+        }
+        model.setCompactLiveActivity(true, moduleID: "media")
+        XCTAssertEqual(publishCount, 0)
+        model.setCompactLiveActivity(false, moduleID: nil)
+        XCTAssertGreaterThan(publishCount, 0)
+        cancellable.cancel()
     }
 }

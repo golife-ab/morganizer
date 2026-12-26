@@ -73,7 +73,9 @@ public final class WindowUndoModule: MorganizerModule {
     }
 
     func refreshAccessibilityStatus() {
-        isAccessibilityTrusted = system.isAccessibilityTrusted
+        let trusted = system.isAccessibilityTrusted
+        guard trusted != isAccessibilityTrusted else { return }
+        isAccessibilityTrusted = trusted
     }
 
     func openAccessibilitySettings() {
