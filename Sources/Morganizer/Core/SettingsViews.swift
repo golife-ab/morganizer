@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsRootView: View {
@@ -8,34 +9,50 @@ struct SettingsRootView: View {
     @State private var selection = "general"
 
     var body: some View {
-        HStack(spacing: 0) {
-            List(selection: $selection) {
-                destination("General", icon: "gearshape", id: "general")
-                Section("Modules") {
-                    ForEach(registry.modules, id: \.id) { module in
-                        destination(module.title, icon: module.systemImage, id: module.id)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                List(selection: $selection) {
+                    destination("General", icon: "gearshape", id: "general")
+                    Section("Modules") {
+                        ForEach(registry.modules, id: \.id) { module in
+                            destination(module.title, icon: module.systemImage, id: module.id)
+                        }
+                    }
+                    Section {
+                        destination("About", icon: "info.circle", id: "about")
                     }
                 }
-                Section {
-                    destination("About", icon: "info.circle", id: "about")
+                .listStyle(.sidebar)
+                .frame(width: 168)
+                Divider()
+                Group {
+                    if selection == "about" {
+                        AboutSettingsTab()
+                    } else if let module = registry.module(id: selection) {
+                        ModuleSettingsTab(module: module, settings: settings)
+                            .id(module.id)
+                    } else {
+                        GeneralSettingsTab(settings: settings)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .listStyle(.sidebar)
-            .frame(width: 168)
             Divider()
-            Group {
-                if selection == "about" {
-                    AboutSettingsTab()
-                } else if let module = registry.module(id: selection) {
-                    ModuleSettingsTab(module: module, settings: settings)
-                        .id(module.id)
-                } else {
-                    GeneralSettingsTab(settings: settings)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            settingsFooter
         }
         .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private var settingsFooter: some View {
+        HStack {
+            Spacer()
+            Button("Quit Morganizer") {
+                NSApplication.shared.terminate(nil)
+            }
+            .help("Quit Morganizer")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     private func destination(_ title: String, icon: String, id: String) -> some View {
