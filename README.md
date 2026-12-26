@@ -12,7 +12,7 @@ The project is being delivered in **phased pull requests**. Phase 1 establishes 
 
 The software is distributed under the **GoLife AB Source-Available Non-Commercial License** (2026). See [LICENSE](LICENSE). Use is permitted for personal, non-commercial purposes. Commercial use requires a separate agreement with GoLife AB. Questions: **hej@golife.se**.
 
-There is no MIT license, donation flow, telemetry, or third-party update channel in this product.
+There is no MIT license, donation flow, or telemetry in this product. Application updates are delivered with Sparkle 2 from the signed GitHub Releases feed.
 
 ## Contributing
 

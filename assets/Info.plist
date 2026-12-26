@@ -34,5 +34,9 @@
 	<string>Morganizer may show upcoming events when the Focus module is enabled.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Morganizer may show upcoming events when the Focus module is enabled.</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/golife-ab/morganizer/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>D928T3esPjTFks+ghlSYotdhjZgCAcs7KggBrwGeYe0=</string>
 </dict>
 </plist>

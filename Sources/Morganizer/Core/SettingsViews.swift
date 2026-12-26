@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsRootView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var registry: ModuleRegistry
+    @ObservedObject var appUpdater: AppUpdater
 
     static let size = CGSize(width: 600, height: 540)
     @State private var selection = "general"
@@ -30,7 +31,7 @@ struct SettingsRootView: View {
                     ModuleSettingsTab(module: module, settings: settings)
                         .id(module.id)
                 } else {
-                    GeneralSettingsTab(settings: settings)
+                    GeneralSettingsTab(settings: settings, appUpdater: appUpdater)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -51,6 +52,7 @@ struct SettingsRootView: View {
 
 private struct GeneralSettingsTab: View {
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var appUpdater: AppUpdater
 
     var body: some View {
         Form {
@@ -61,6 +63,7 @@ private struct GeneralSettingsTab: View {
                     }
                 Toggle("Show menu bar icon", isOn: $settings.showMenuBarItem)
             }
+            UpdatesSettingsSection(appUpdater: appUpdater)
             Section("Island") {
                 Picker("Island style", selection: $settings.islandStyle) {
                     ForEach(IslandStyle.allCases) { style in

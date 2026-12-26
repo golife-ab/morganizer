@@ -49,7 +49,7 @@ Each row is intended to land in its **own Phase 3 PR** (or agreed split). Module
 | **Notes** | Persistent scratchpad |
 | **Focus** | Pomodoro or countdown timer; optional next calendar event via EventKit |
 
-**Settings / About** (app-level, not a tab module): GoLife AB 2026 license text, contact `hej@golife.se` only — no donations, telemetry, or third-party update keys.
+**Settings / About** (app-level, not a tab module): GoLife AB 2026 license text, contact `hej@golife.se` only — no donations or telemetry. Updates use Sparkle 2 with `SUPublicEDKey` in Info.plist.
 
 Future examples (e.g. window management) add `Modules/<Name>/` plus one registry entry.
 

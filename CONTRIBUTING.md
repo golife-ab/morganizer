@@ -53,7 +53,7 @@ Keep PRs reviewable: prefer files under ~200–250 lines, logical commits in Eng
 
 - Copied or lightly renamed third-party source, icons, or keys.
 - MIT or other licenses contradicting [LICENSE](LICENSE).
-- Telemetry, donation links, or external update keys in the app.
+- Telemetry or donation links. Sparkle 2 update signing uses the public `SUPublicEDKey` in Info.plist; never commit the private key.
 - Cross-imports between feature modules.
 - Product names or references to external inspiration repositories in docs or commits.
 
