@@ -3,6 +3,11 @@ import Foundation
 
 public protocol SystemMetricsSampling: AnyObject {
     func sample() -> SystemMetricsSnapshot
+    func reset()
+}
+
+public extension SystemMetricsSampling {
+    func reset() {}
 }
 
 /// Live CPU, RAM, and root-volume disk readings via Darwin and Foundation APIs.
@@ -10,6 +15,10 @@ public final class DarwinSystemMetricsSampler: SystemMetricsSampling {
     private var previousCPUTicks: [SystemCPUTickSample] = []
 
     public init() {}
+
+    public func reset() {
+        previousCPUTicks = []
+    }
 
     public func sample() -> SystemMetricsSnapshot {
         let cpu = sampleCPU()

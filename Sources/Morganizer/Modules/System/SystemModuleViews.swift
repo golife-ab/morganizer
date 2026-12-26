@@ -66,45 +66,13 @@ struct SystemExpandedView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { module.setProcessInspectionVisible(true) }
-        .onDisappear { module.setProcessInspectionVisible(false) }
+        .onAppear { module.setSystemPanelVisible(true) }
+        .onDisappear { module.setSystemPanelVisible(false) }
     }
 
     private var gaugeRow: some View {
-        HStack(spacing: MorganizerTheme.Spacing.sm) {
-            SystemRingGauge(
-                title: "CPU",
-                color: .mint,
-                fraction: module.metrics.cpuFraction,
-                percentText: module.metrics.cpuReady ? "\(module.metrics.cpuPercent)%" : "—",
-                detail: cpuDetail
-            )
-            SystemRingGauge(
-                title: "Memory",
-                color: .cyan,
-                fraction: module.metrics.memoryFraction ?? 0,
-                percentText: module.metrics.memoryPercentText,
-                detail: nil
-            )
-            .accessibilityLabel("Memory pressure")
-            SystemRingGauge(
-                title: "Disk",
-                color: .orange,
-                fraction: module.metrics.diskFraction,
-                percentText: "\(module.metrics.diskPercent)%",
-                detail: diskDetail
-            )
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-
-    private var cpuDetail: String {
-        module.metrics.processorCount > 0 ? "\(module.metrics.processorCount) cores" : "CPU"
-    }
-
-    private var diskDetail: String {
-        guard module.metrics.diskTotalBytes > 0 else { return "Disk" }
-        return "\(SystemMetricsFormatting.gigabytes(module.metrics.diskUsedBytes)) / \(SystemMetricsFormatting.gigabytes(module.metrics.diskTotalBytes))"
+        SystemGaugeRow(metrics: module.metrics)
+            .equatable()
     }
 
     private var toggleRow: some View {
@@ -218,7 +186,44 @@ struct SystemSettingsView: View {
     }
 }
 
-private struct SystemRingGauge: View {
+private struct SystemGaugeRow: View, Equatable {
+    let metrics: SystemMetricsSnapshot
+
+    var body: some View {
+        HStack(spacing: MorganizerTheme.Spacing.sm) {
+            SystemRingGauge(
+                title: "CPU",
+                color: .mint,
+                fraction: metrics.cpuFraction,
+                percentText: metrics.cpuReady ? "\(metrics.cpuPercent)%" : "—",
+                detail: metrics.processorCount > 0 ? "\(metrics.processorCount) cores" : "CPU"
+            )
+            SystemRingGauge(
+                title: "Memory",
+                color: .cyan,
+                fraction: metrics.memoryFraction ?? 0,
+                percentText: metrics.memoryPercentText,
+                detail: nil
+            )
+            .accessibilityLabel("Memory pressure")
+            SystemRingGauge(
+                title: "Disk",
+                color: .orange,
+                fraction: metrics.diskFraction,
+                percentText: "\(metrics.diskPercent)%",
+                detail: diskDetail
+            )
+        }
+        .frame(width: 228, height: 88, alignment: .center)
+    }
+
+    private var diskDetail: String {
+        guard metrics.diskTotalBytes > 0 else { return "Disk" }
+        return "\(SystemMetricsFormatting.gigabytes(metrics.diskUsedBytes)) / \(SystemMetricsFormatting.gigabytes(metrics.diskTotalBytes))"
+    }
+}
+
+private struct SystemRingGauge: View, Equatable {
     let title: String
     let color: Color
     let fraction: Double
@@ -237,7 +242,6 @@ private struct SystemRingGauge: View {
                     style: StrokeStyle(lineWidth: 6, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(.easeInOut(duration: 0.45), value: fraction)
             VStack(spacing: 2) {
                 Text(percentText)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
@@ -252,9 +256,7 @@ private struct SystemRingGauge: View {
             .minimumScaleFactor(0.75)
             .padding(.horizontal, 10)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 68, maxHeight: 68)
-        .frame(maxWidth: .infinity)
+        .frame(width: 68, height: 68)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(detail.map { "\(percentText), \($0)" } ?? percentText)

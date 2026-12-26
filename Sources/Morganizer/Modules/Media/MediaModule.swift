@@ -94,7 +94,9 @@ public final class MediaModule: MorganizerModule {
             DispatchQueue.main.async {
                 if !self.stopped {
                     self.updatePlayback(snapshot)
-                    self.outputDevices = devices
+                    if self.outputDevices != devices {
+                        self.outputDevices = devices
+                    }
                 }
                 self.refreshLock.lock()
                 self.refreshInFlight = false

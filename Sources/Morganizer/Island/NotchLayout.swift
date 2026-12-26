@@ -15,7 +15,7 @@ public enum NotchLayout {
     public static let dynamicIslandHoverSlop: CGFloat = 3
     public static let fallbackMenuBarHeight: CGFloat = 24
 
-    public struct ScreenGeometry {
+    public struct ScreenGeometry: Equatable {
         public let frame: CGRect
         public let visibleFrame: CGRect
         public let safeAreaTop: CGFloat

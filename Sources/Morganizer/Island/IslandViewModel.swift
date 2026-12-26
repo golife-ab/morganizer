@@ -43,8 +43,10 @@ public final class IslandViewModel: ObservableObject {
     }
 
     public func setCompactLiveActivity(_ active: Bool, moduleID: String?) {
+        let resolvedID = active ? moduleID : nil
+        guard compactLiveActivity != active || compactLiveModuleID != resolvedID else { return }
         compactLiveActivity = active
-        compactLiveModuleID = active ? moduleID : nil
+        compactLiveModuleID = resolvedID
     }
 
     public func toggleExpanded() {

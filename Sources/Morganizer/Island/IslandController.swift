@@ -266,7 +266,9 @@ public final class IslandController {
     private func applyPanelFrame(expanded: Bool) {
         guard let panel else { return }
         let geometry = screenGeometry()
-        viewModel.screenGeometry = geometry
+        if viewModel.screenGeometry != geometry {
+            viewModel.screenGeometry = geometry
+        }
         let chrome = NotchLayout.chromeStyle(setting: settings.islandStyle, screen: geometry)
         let size: NSSize
         if expanded {

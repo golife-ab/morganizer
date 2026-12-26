@@ -47,13 +47,22 @@ struct MediaEqualizerBars: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.14, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 0.25, paused: reduceMotion)) { timeline in
             let phase = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<3, id: \.self) { index in
-                    Capsule()
-                        .fill(Color.white.opacity(0.86))
-                        .frame(width: 2.5, height: barHeight(index: index, phase: phase))
+            Canvas { context, size in
+                let barWidth: CGFloat = 2.5
+                let spacing: CGFloat = 2
+                let totalWidth = barWidth * 3 + spacing * 2
+                let originX = (size.width - totalWidth) / 2
+                for index in 0..<3 {
+                    let height = barHeight(index: index, phase: phase)
+                    let x = originX + CGFloat(index) * (barWidth + spacing)
+                    let y = (size.height - height) / 2
+                    let rect = CGRect(x: x, y: y, width: barWidth, height: height)
+                    context.fill(
+                        Path(roundedRect: rect, cornerRadius: barWidth / 2),
+                        with: .color(Color.white.opacity(0.86))
+                    )
                 }
             }
             .frame(width: 14, height: 14)

@@ -17,7 +17,12 @@ struct SystemProcessSection: View {
             } else {
                 VStack(spacing: 2) {
                     ForEach(module.rankedProcesses) { process in
-                        SystemProcessRow(module: module, process: process)
+                        SystemProcessRow(
+                            process: process,
+                            sort: module.processSort,
+                            onQuit: { module.requestQuit(pid: process.pid) },
+                            onForceQuit: { module.requestForceQuit(pid: process.pid) }
+                        )
                     }
                 }
             }
@@ -91,8 +96,10 @@ struct SystemProcessSection: View {
 }
 
 private struct SystemProcessRow: View {
-    @ObservedObject var module: SystemModule
     let process: SystemProcessSample
+    let sort: SystemProcessSort
+    let onQuit: () -> Void
+    let onForceQuit: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
@@ -104,12 +111,12 @@ private struct SystemProcessRow: View {
             Spacer(minLength: 4)
             Text(process.memoryText)
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(module.processSort == .memory ? .white : MorganizerTheme.ColorToken.secondaryText)
+                .foregroundStyle(sort == .memory ? .white : MorganizerTheme.ColorToken.secondaryText)
                 .monospacedDigit()
                 .frame(width: 52, alignment: .trailing)
             Text(process.cpuText)
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(module.processSort == .cpu ? .white : MorganizerTheme.ColorToken.secondaryText)
+                .foregroundStyle(sort == .cpu ? .white : MorganizerTheme.ColorToken.secondaryText)
                 .monospacedDigit()
                 .frame(width: 36, alignment: .trailing)
             trailingAction
@@ -130,15 +137,11 @@ private struct SystemProcessRow: View {
                 .frame(width: 58, alignment: .trailing)
         } else {
             HStack(spacing: 4) {
-                Button("Quit") {
-                    module.requestQuit(pid: process.pid)
-                }
+                Button("Quit", action: onQuit)
                 .buttonStyle(.plain)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(MorganizerTheme.ColorToken.accent)
-                Button {
-                    module.requestForceQuit(pid: process.pid)
-                } label: {
+                Button(action: onForceQuit) {
                     Image(systemName: "xmark.circle")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Color.orange.opacity(0.9))
@@ -152,15 +155,34 @@ private struct SystemProcessRow: View {
     }
 }
 
+private enum SystemProcessIconCache {
+    private static var icons: [Int32: NSImage] = [:]
+
+    static func icon(for pid: Int32) -> NSImage? {
+        if let cached = icons[pid] {
+            return cached
+        }
+        guard let icon = NSRunningApplication(processIdentifier: pid)?.icon else {
+            return nil
+        }
+        icons[pid] = icon
+        if icons.count > 32 {
+            icons.removeAll(keepingCapacity: true)
+            icons[pid] = icon
+        }
+        return icon
+    }
+}
+
 private struct SystemProcessIcon: View {
     let pid: Int32
 
     var body: some View {
         Group {
-            if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
+            if let icon = SystemProcessIconCache.icon(for: pid) {
                 Image(nsImage: icon)
                     .resizable()
-                    .interpolation(.high)
+                    .interpolation(.medium)
             } else {
                 Image(systemName: "app.fill")
                     .font(.system(size: 9, weight: .semibold))

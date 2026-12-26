@@ -256,6 +256,38 @@ final class SystemModuleTests: XCTestCase {
         wait(for: [done], timeout: 2)
     }
 
+    func testMetricsPollOnlyWhilePanelVisible() {
+        let sampler = FakeSystemSampler()
+        let module = SystemModule(
+            sampler: sampler,
+            pollInterval: 0.05
+        )
+        module.start()
+        let hidden = expectation(description: "hidden panel stays quiet")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            let afterStart = sampler.sampleCount
+            XCTAssertGreaterThanOrEqual(afterStart, 1)
+            XCTAssertFalse(module.metricsPanelVisible)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                XCTAssertEqual(sampler.sampleCount, afterStart)
+                module.setMetricsPanelVisible(true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    XCTAssertTrue(module.metricsPanelVisible)
+                    XCTAssertGreaterThan(sampler.sampleCount, afterStart)
+                    module.setMetricsPanelVisible(false)
+                    let afterHide = sampler.sampleCount
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        XCTAssertFalse(module.metricsPanelVisible)
+                        XCTAssertEqual(sampler.sampleCount, afterHide)
+                        module.stop()
+                        hidden.fulfill()
+                    }
+                }
+            }
+        }
+        wait(for: [hidden], timeout: 3)
+    }
+
     func testRefreshDoesNotPublishAfterStop() {
         let sampler = FakeSystemSampler()
         sampler.delay = 0.15
