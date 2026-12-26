@@ -57,6 +57,7 @@ public final class IslandController {
             host.wantsLayer = true
             host.layer?.backgroundColor = NSColor.clear.cgColor
             host.layer?.isOpaque = false
+            host.layer?.masksToBounds = false
             host.onFileDragEntered = { [weak self] in
                 self?.viewModel.fileDragEntered()
             }
@@ -70,6 +71,7 @@ public final class IslandController {
                 self?.acceptDroppedFiles(urls) ?? false
             }
             panel?.contentView = host
+            panel?.prepareTransparentChrome()
         }
         bindModuleActivity()
         applyPanelFrame(expanded: false)
@@ -281,7 +283,19 @@ public final class IslandController {
             )
         }
         let target = NotchLayout.frame(for: size, expanded: expanded, screen: geometry, chrome: chrome)
-        panel.setFrame(target, display: true)
+        panel.applyChromeMask(
+            chrome: chrome,
+            expanded: expanded,
+            liveActivity: viewModel.compactLiveActivity,
+            screen: geometry
+        )
+        panel.setIslandFrame(target)
+        panel.applyChromeMask(
+            chrome: chrome,
+            expanded: expanded,
+            liveActivity: viewModel.compactLiveActivity,
+            screen: geometry
+        )
     }
 
     private func installMonitors() {

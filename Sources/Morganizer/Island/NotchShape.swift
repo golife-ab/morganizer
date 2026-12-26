@@ -102,6 +102,7 @@ struct DynamicIslandChrome<Content: View>: View {
                     .allowsHitTesting(false)
             }
             .clipShape(shape)
+            .compositingGroup()
     }
 }
 
@@ -140,5 +141,6 @@ struct NotchChrome<Content: View>: View {
                     .allowsHitTesting(false)
             }
             .clipShape(shape)
+            .compositingGroup()
     }
 }
