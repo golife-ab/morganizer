@@ -174,7 +174,11 @@ struct IslandRootView: View {
     }
 
     private var notchedLiveCompact: some View {
-        let bodyHeight = NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome)
+        let bodyHeight = NotchLayout.collapsedCompactHeight(
+            for: screenGeometry,
+            liveActivity: true,
+            chrome: chrome
+        )
         let gap = screenGeometry.isNotchedDisplay ? screenGeometry.notchWidth : NotchLayout.notchWidthFallback
         return HStack(spacing: 0) {
             liveWing(alignment: .center, height: bodyHeight) {
@@ -201,7 +205,11 @@ struct IslandRootView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 16)
-        .frame(height: NotchLayout.compactBodyHeight(for: screenGeometry, chrome: chrome))
+        .frame(height: NotchLayout.collapsedCompactHeight(
+            for: screenGeometry,
+            liveActivity: true,
+            chrome: chrome
+        ))
     }
 
     private var liveLeadingTapTarget: some View {

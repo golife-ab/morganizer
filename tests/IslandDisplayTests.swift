@@ -67,7 +67,11 @@ final class IslandDisplayTests: XCTestCase {
             liveActivity: false,
             chrome: .dynamicIsland
         )
-        XCTAssertEqual(compact.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(compact.height, NotchLayout.collapsedIdleHeight(for: geometry, chrome: .dynamicIsland))
+        XCTAssertLessThanOrEqual(
+            NotchLayout.collapsedVisualBottomInset(for: geometry, liveActivity: false, chrome: .dynamicIsland),
+            geometry.collapsedBandHeight
+        )
         XCTAssertGreaterThan(compact.width, 0)
     }
 
@@ -331,7 +335,8 @@ final class IslandDisplayTests: XCTestCase {
     func testLiveActivityOnActiveExternalDisplayKeepsCompactBody() {
         let geometry = externalGeometry()
         let live = NotchLayout.compactVisualSize(for: geometry, liveActivity: true, chrome: .notch)
-        XCTAssertEqual(live.height, NotchLayout.nonNotchCompactHeight)
+        XCTAssertEqual(live.height, geometry.menuBarHeight)
+        XCTAssertLessThanOrEqual(live.height, geometry.collapsedBandHeight)
         XCTAssertEqual(live.width, NotchLayout.notchWidthFallback + 2 * NotchLayout.liveWingWidth)
 
         let capsule = NotchLayout.compactVisualSize(
@@ -340,7 +345,14 @@ final class IslandDisplayTests: XCTestCase {
             chrome: .dynamicIsland
         )
         XCTAssertEqual(capsule.width, NotchLayout.dynamicIslandLiveWidth)
-        XCTAssertEqual(capsule.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(
+            capsule.height,
+            NotchLayout.collapsedCompactHeight(for: geometry, liveActivity: true, chrome: .dynamicIsland)
+        )
+        XCTAssertLessThanOrEqual(
+            NotchLayout.collapsedVisualBottomInset(for: geometry, liveActivity: true, chrome: .dynamicIsland),
+            geometry.collapsedBandHeight
+        )
     }
 
     func testSingleDisplayPointerMoveSkipsHostReevaluationWithoutFileDrag() {

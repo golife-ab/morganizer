@@ -62,12 +62,20 @@ final class IslandStyleTests: XCTestCase {
         let panel = NotchLayout.frame(for: panelSize, expanded: false, screen: screen, chrome: .dynamicIsland)
 
         XCTAssertEqual(visual.width, NotchLayout.dynamicIslandIdleWidth)
-        XCTAssertEqual(visual.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(visual.height, NotchLayout.collapsedIdleHeight(for: screen, chrome: .dynamicIsland))
+        XCTAssertLessThanOrEqual(
+            NotchLayout.collapsedVisualBottomInset(for: screen, liveActivity: false, chrome: .dynamicIsland),
+            screen.collapsedBandHeight
+        )
         XCTAssertEqual(panelSize.width, visual.width + 2 * NotchLayout.dynamicIslandHoverSlop)
         XCTAssertEqual(panelSize.height, visual.height + NotchLayout.dynamicIslandHoverSlop)
         XCTAssertEqual(panel.midX, screen.frame.midX, accuracy: 0.5)
 
-        XCTAssertEqual(panel.maxY, screen.frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
+        XCTAssertEqual(
+            panel.maxY,
+            screen.frame.maxY - NotchLayout.topMargin(for: .dynamicIsland, screen: screen),
+            accuracy: 0.5
+        )
         XCTAssertGreaterThanOrEqual(NotchLayout.dynamicIslandTopMargin, 6)
         XCTAssertLessThanOrEqual(NotchLayout.dynamicIslandTopMargin, 8)
         XCTAssertLessThan(panel.maxY, screen.frame.maxY)
@@ -82,8 +90,9 @@ final class IslandStyleTests: XCTestCase {
         let expandedFrame = NotchLayout.frame(for: expandedSize, expanded: true, screen: screen, chrome: .dynamicIsland)
 
         XCTAssertEqual(compactFrame.maxY, expandedFrame.maxY, accuracy: 0.5)
-        XCTAssertEqual(compactVisual.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(compactVisual.height, NotchLayout.collapsedIdleHeight(for: screen, chrome: .dynamicIsland))
         XCTAssertEqual(compactPanel.height, compactVisual.height + NotchLayout.dynamicIslandHoverSlop)
+        XCTAssertGreaterThan(expandedSize.height, screen.menuBarHeight)
     }
 
     func testNotchChromeUsesPureBlackHubBackground() {
@@ -130,7 +139,11 @@ final class IslandStyleTests: XCTestCase {
         XCTAssertEqual(size.width, 636)
         XCTAssertEqual(size.height, NotchLayout.dynamicIslandHeight + 236)
         let frame = NotchLayout.frame(for: size, expanded: true, screen: screen, chrome: .dynamicIsland)
-        XCTAssertEqual(frame.maxY, screen.frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
+        XCTAssertEqual(
+            frame.maxY,
+            screen.frame.maxY - NotchLayout.topMargin(for: .dynamicIsland, screen: screen),
+            accuracy: 0.5
+        )
         XCTAssertEqual(frame.midX, screen.frame.midX, accuracy: 0.5)
     }
 
