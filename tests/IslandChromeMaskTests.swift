@@ -83,7 +83,7 @@ final class IslandChromeMaskTests: XCTestCase {
         )
 
         XCTAssertEqual(rect.width, NotchLayout.dynamicIslandIdleWidth)
-        XCTAssertEqual(rect.height, NotchLayout.dynamicIslandHeight)
+        XCTAssertEqual(rect.height, NotchLayout.collapsedIdleHeight(for: screen, chrome: .dynamicIsland))
         XCTAssertEqual(rect.minY, bounds.minY, accuracy: 0.01)
         XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.01)
         XCTAssertEqual(rect.maxY, bounds.maxY - NotchLayout.dynamicIslandHoverSlop, accuracy: 0.01)
@@ -235,7 +235,11 @@ final class IslandChromeMaskTests: XCTestCase {
             flipped: host.isFlipped
         )
         XCTAssertEqual(maskRect.minY, host.bounds.minY, accuracy: 0.01)
-        XCTAssertEqual(maskRect.height, NotchLayout.dynamicIslandHeight, accuracy: 0.01)
+        XCTAssertEqual(
+            maskRect.height,
+            NotchLayout.collapsedIdleHeight(for: screen, chrome: .dynamicIsland),
+            accuracy: 0.01
+        )
     }
 
     func testNotchChromeClearsTheAppKitMask() {

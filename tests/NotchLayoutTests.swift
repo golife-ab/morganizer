@@ -217,23 +217,74 @@ final class NotchLayoutTests: XCTestCase {
         let visible = CGRect(x: 0, y: 0, width: 1920, height: 1056)
         let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: visible)
         let live = NotchLayout.compactVisualSize(for: geometry, liveActivity: true, chrome: .notch)
-        XCTAssertEqual(live.height, NotchLayout.nonNotchCompactHeight)
+        XCTAssertEqual(live.height, geometry.menuBarHeight)
+        XCTAssertLessThanOrEqual(live.height, geometry.collapsedBandHeight)
         XCTAssertEqual(NotchLayout.compactBodyHeight(for: geometry, chrome: .notch), 32)
     }
 
-    func testDynamicIslandIdleIgnoresMenuBarMatch() {
+    func testDynamicIslandIdleStaysInsideMenuBar() {
         let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         let visible = CGRect(x: 0, y: 0, width: 1920, height: 1056)
         let geometry = NotchLayout.ScreenGeometry(frame: frame, visibleFrame: visible)
         let visual = NotchLayout.compactVisualSize(for: geometry, liveActivity: false, chrome: .dynamicIsland)
-        XCTAssertEqual(visual.height, NotchLayout.dynamicIslandHeight)
+        let margin = NotchLayout.topMargin(for: .dynamicIsland, screen: geometry)
+        XCTAssertEqual(visual.height, geometry.menuBarHeight - margin)
+        XCTAssertLessThanOrEqual(
+            NotchLayout.collapsedVisualBottomInset(for: geometry, liveActivity: false, chrome: .dynamicIsland),
+            geometry.collapsedBandHeight
+        )
         let panel = NotchLayout.frame(
             for: NotchLayout.compactPanelSize(for: geometry, chrome: .dynamicIsland),
             expanded: false,
             screen: geometry,
             chrome: .dynamicIsland
         )
-        XCTAssertEqual(panel.maxY, frame.maxY - NotchLayout.dynamicIslandTopMargin, accuracy: 0.5)
+        XCTAssertEqual(panel.maxY, frame.maxY - margin, accuracy: 0.5)
+        let expanded = NotchLayout.expandedPanelSize(for: geometry, chrome: .dynamicIsland)
+        XCTAssertEqual(expanded.height, NotchLayout.dynamicIslandHeight + MorganizerTheme.Size.expandedHubHeight)
+        XCTAssertGreaterThan(expanded.height, geometry.menuBarHeight)
+    }
+
+    func testCollapsedIslandStaysInsideMenuBarOnNotchedAndPlainDisplays() {
+        let notched = NotchLayout.ScreenGeometry(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+            safeAreaTop: 37,
+            auxiliaryTopLeftWidth: 220,
+            auxiliaryTopRightWidth: 220,
+            visibleFrame: CGRect(x: 0, y: 0, width: 1728, height: 1080)
+        )
+        let plain = NotchLayout.ScreenGeometry(
+            frame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: CGRect(x: 0, y: 0, width: 2560, height: 1410)
+        )
+        XCTAssertEqual(notched.menuBarHeight, 37)
+        XCTAssertEqual(plain.menuBarHeight, 30)
+
+        for chrome in [IslandChromeStyle.notch, .dynamicIsland] {
+            for live in [false, true] {
+                let notchedInset = NotchLayout.collapsedVisualBottomInset(
+                    for: notched,
+                    liveActivity: live,
+                    chrome: chrome
+                )
+                let plainInset = NotchLayout.collapsedVisualBottomInset(
+                    for: plain,
+                    liveActivity: live,
+                    chrome: chrome
+                )
+                XCTAssertLessThanOrEqual(notchedInset, notched.collapsedBandHeight)
+                XCTAssertLessThanOrEqual(plainInset, plain.collapsedBandHeight)
+            }
+        }
+
+        XCTAssertEqual(
+            NotchLayout.collapsedIdleHeight(for: notched, chrome: .notch),
+            notched.notchHeight
+        )
+        XCTAssertEqual(
+            NotchLayout.collapsedIdleHeight(for: plain, chrome: .notch),
+            plain.menuBarHeight
+        )
     }
 
     func testMetricsUsesMainScreenFrameWhenAvailable() throws {

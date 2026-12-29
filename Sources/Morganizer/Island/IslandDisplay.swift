@@ -126,14 +126,14 @@ public enum IslandDisplay {
         hostsIsland: Bool
     ) -> CGFloat {
         guard hostsIsland else { return 0 }
-        let idle = NotchLayout.collapsedIdleHeight(for: screen, chrome: chrome)
-        if chrome == .dynamicIsland {
-            return 0
-        }
-        if screen.hasPhysicalNotch {
-            return max(0, idle - screen.notchHeight)
-        }
-        return max(0, idle - screen.menuBarHeight)
+        let band = screen.collapsedBandHeight
+        guard band > 0 else { return 0 }
+        let occupied = NotchLayout.collapsedVisualBottomInset(
+            for: screen,
+            liveActivity: false,
+            chrome: chrome
+        )
+        return max(0, occupied - band)
     }
 
     public static func screenIndex(containing point: CGPoint, in screens: [Screen]) -> Int? {

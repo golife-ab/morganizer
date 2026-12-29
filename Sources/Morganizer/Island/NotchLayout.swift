@@ -90,6 +90,18 @@ public enum NotchLayout {
         public var menuBarHeight: CGFloat {
             max(0, frame.maxY - visibleFrame.maxY)
         }
+
+        /// Top band the collapsed island must remain inside.
+        /// Uses the visible menu bar, limited by the hardware notch when present.
+        public var collapsedBandHeight: CGFloat {
+            if hasPhysicalNotch {
+                if menuBarHeight > 0 {
+                    return min(notchHeight, menuBarHeight)
+                }
+                return notchHeight
+            }
+            return menuBarHeight
+        }
     }
 
     public static func chromeStyle(
@@ -111,23 +123,55 @@ public enum NotchLayout {
     }
 
     /// Collapsed idle chrome with no Live Activity.
-    /// Notched screens stay within the hardware notch. Non-notched Notch mode
-    /// matches the current menu bar, or collapses to zero when that bar is hidden.
+    /// Notch chrome stays inside the hardware notch or menu bar. Dynamic Island
+    /// chrome keeps its floating capsule, shrinking when needed so the idle
+    /// silhouette does not extend below the visible menu bar.
     public static func collapsedIdleHeight(
         for screen: ScreenGeometry,
         chrome: IslandChromeStyle = .notch
     ) -> CGFloat {
+        collapsedCompactHeight(for: screen, liveActivity: false, chrome: chrome)
+    }
+
+    /// Collapsed compact height, including Live Activity wings.
+    /// Expanded hubs still use `compactBodyHeight` for content clearance.
+    public static func collapsedCompactHeight(
+        for screen: ScreenGeometry,
+        liveActivity: Bool,
+        chrome: IslandChromeStyle = .notch
+    ) -> CGFloat {
         if chrome == .dynamicIsland {
-            return dynamicIslandHeight
+            return dynamicIslandCollapsedHeight(for: screen)
+        }
+        if liveActivity {
+            return clampedCollapsedHeight(
+                compactBodyHeight(for: screen, chrome: chrome),
+                screen: screen
+            )
         }
         if screen.hasPhysicalNotch {
-            return screen.notchHeight
+            return clampedCollapsedHeight(screen.notchHeight, screen: screen)
         }
         return screen.menuBarHeight
     }
 
     public static func topMargin(for chrome: IslandChromeStyle) -> CGFloat {
-        chrome == .dynamicIsland ? dynamicIslandTopMargin : 0
+        topMargin(for: chrome, screen: nil)
+    }
+
+    /// Dynamic Island float below the top edge. Notch chrome stays flush.
+    /// When the menu bar is visible, the margin shrinks only if the bar is too
+    /// short to hold the usual inset plus a one-point capsule.
+    public static func topMargin(
+        for chrome: IslandChromeStyle,
+        screen: ScreenGeometry?
+    ) -> CGFloat {
+        guard chrome == .dynamicIsland else { return 0 }
+        guard let screen, screen.menuBarHeight > 0 else {
+            return dynamicIslandTopMargin
+        }
+        let band = screen.collapsedBandHeight
+        return min(dynamicIslandTopMargin, max(0, band - 1))
     }
 
     /// Visible compact chrome. Idle notched islands match the hardware notch exactly.
@@ -136,9 +180,11 @@ public enum NotchLayout {
         liveActivity: Bool,
         chrome: IslandChromeStyle = .notch
     ) -> NSSize {
-        let height = liveActivity
-            ? compactBodyHeight(for: screen, chrome: chrome)
-            : collapsedIdleHeight(for: screen, chrome: chrome)
+        let height = collapsedCompactHeight(
+            for: screen,
+            liveActivity: liveActivity,
+            chrome: chrome
+        )
         switch chrome {
         case .dynamicIsland:
             let width = liveActivity ? dynamicIslandLiveWidth : dynamicIslandIdleWidth
@@ -188,7 +234,7 @@ public enum NotchLayout {
     }
 
     /// Positions the island centered on the display. Notch chrome is flush with `screen.frame.maxY`.
-    /// Dynamic Island chrome floats `dynamicIslandTopMargin` below the top edge.
+    /// Dynamic Island chrome floats below the top edge, staying inside the menu bar when collapsed.
     public static func frame(
         for panelSize: NSSize,
         expanded: Bool,
@@ -196,9 +242,34 @@ public enum NotchLayout {
         chrome: IslandChromeStyle = .notch
     ) -> NSRect {
         let x = screen.frame.midX - panelSize.width / 2
-        let margin = topMargin(for: chrome)
+        let margin = topMargin(for: chrome, screen: screen)
         let y = screen.frame.maxY - panelSize.height - margin
         return NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height)
+    }
+
+    /// Distance from the top of the display to the bottom of collapsed visual chrome.
+    public static func collapsedVisualBottomInset(
+        for screen: ScreenGeometry,
+        liveActivity: Bool,
+        chrome: IslandChromeStyle
+    ) -> CGFloat {
+        topMargin(for: chrome, screen: screen)
+            + collapsedCompactHeight(for: screen, liveActivity: liveActivity, chrome: chrome)
+    }
+
+    private static func dynamicIslandCollapsedHeight(for screen: ScreenGeometry) -> CGFloat {
+        guard screen.menuBarHeight > 0 else { return dynamicIslandHeight }
+        let band = screen.collapsedBandHeight
+        let margin = topMargin(for: .dynamicIsland, screen: screen)
+        return min(dynamicIslandHeight, max(0, band - margin))
+    }
+
+    private static func clampedCollapsedHeight(
+        _ height: CGFloat,
+        screen: ScreenGeometry
+    ) -> CGFloat {
+        guard screen.menuBarHeight > 0 else { return height }
+        return min(height, screen.collapsedBandHeight)
     }
 
     public static func metrics(
