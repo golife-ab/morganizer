@@ -22,6 +22,7 @@ public final class SettingsStore: ObservableObject {
         public static let showMenuBarItem = "showMenuBarItem"
         public static let islandStyle = "islandStyle"
         public static let islandModuleOrder = "islandModuleOrder"
+        public static let islandToggleShortcut = "islandToggleShortcut"
         public static let accessibilitySetupDismissed = "accessibilitySetupDismissed"
     }
 
@@ -56,6 +57,13 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(islandStyle.rawValue, forKey: Self.storageKey(Key.islandStyle)) }
     }
 
+    @Published public internal(set) var islandToggleShortcut: KeyboardShortcut {
+        didSet {
+            guard let data = try? JSONEncoder().encode(islandToggleShortcut) else { return }
+            defaults.set(data, forKey: Self.storageKey(Key.islandToggleShortcut))
+        }
+    }
+
     @Published public var accessibilitySetupDismissed: Bool {
         didSet { defaults.set(accessibilitySetupDismissed, forKey: Self.storageKey(Key.accessibilitySetupDismissed)) }
     }
@@ -70,7 +78,20 @@ public final class SettingsStore: ObservableObject {
         } else {
             islandStyle = .automatic
         }
+        islandToggleShortcut = Self.loadIslandToggleShortcut(defaults: defaults)
         accessibilitySetupDismissed = defaults.bool(forKey: Self.storageKey(Key.accessibilitySetupDismissed))
+    }
+
+    static func loadIslandToggleShortcut(defaults: UserDefaults) -> KeyboardShortcut {
+        guard let data = defaults.data(forKey: storageKey(Key.islandToggleShortcut)),
+              let decoded = try? JSONDecoder().decode(KeyboardShortcut.self, from: data)
+        else { return MorganizerReservedShortcut.toggleIsland }
+
+        let shortcut = KeyboardShortcut(keyCode: decoded.keyCode, modifiers: decoded.modifiers)
+        guard shortcut.isValid,
+              MorganizerReservedShortcut.title(for: shortcut, islandToggleShortcut: nil) == nil
+        else { return MorganizerReservedShortcut.toggleIsland }
+        return shortcut
     }
 
     public func dismissAccessibilitySetup() {

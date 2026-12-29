@@ -1,8 +1,17 @@
 import AppKit
 import Carbon
 
+protocol GlobalHotkeyRegistering: AnyObject {
+    var onPressed: (() -> Void)? { get set }
+
+    /// Replaces any existing registration and returns whether the new one succeeded.
+    @discardableResult
+    func register(keyCode: UInt32, modifiers: UInt32) -> Bool
+    func unregister()
+}
+
 /// Defaults to the island's Carbon signature `MRGZ`.
-public final class GlobalHotkey {
+public final class GlobalHotkey: GlobalHotkeyRegistering {
     public static let signature: OSType = 0x4D_52_47_5A
 
     public var onPressed: (() -> Void)?
@@ -20,7 +29,8 @@ public final class GlobalHotkey {
         unregister()
     }
 
-    public func register(keyCode: UInt32 = 49, modifiers: UInt32 = UInt32(optionKey)) {
+    @discardableResult
+    public func register(keyCode: UInt32 = 49, modifiers: UInt32 = UInt32(optionKey)) -> Bool {
         unregister()
 
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -48,7 +58,9 @@ public final class GlobalHotkey {
         InstallEventHandler(GetApplicationEventTarget(), handler, 1, &eventType, Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
 
         let hotKeyID = EventHotKeyID(signature: eventSignature, id: 1)
-        RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+        let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+        if status != noErr { unregister() }
+        return status == noErr
     }
 
     public func unregister() {

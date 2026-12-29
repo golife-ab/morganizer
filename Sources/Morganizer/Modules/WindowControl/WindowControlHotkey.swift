@@ -4,7 +4,10 @@ import Foundation
 public protocol WindowControlHotkeyRegistering: AnyObject {
     var onAction: ((WindowControlAction) -> Void)? { get set }
     @discardableResult
-    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction>
+    func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction>
+    ) -> Set<WindowControlAction>
     func unregister()
 }
 
@@ -36,7 +39,10 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
     }
 
     @discardableResult
-    public func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
+    public func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction> = []
+    ) -> Set<WindowControlAction> {
         unregister()
 
         var eventType = EventTypeSpec(
@@ -77,7 +83,7 @@ public final class WindowControlCarbonHotkey: WindowControlHotkeyRegistering {
         )
 
         var failures: Set<WindowControlAction> = []
-        for action in WindowControlAction.allCases {
+        for action in WindowControlAction.allCases where !unavailable.contains(action) {
             guard shortcuts.isEnabled(action), let shortcut = shortcuts[action] else { continue }
             if WindowControlCarbonHotkey.isArrowKey(shortcut.keyCode) { continue }
             if !registerHotKey(id: Self.hotKeyID(for: action), shortcut: shortcut) {

@@ -77,6 +77,15 @@ public final class ModuleRegistry: ObservableObject {
         modules.first { $0.id == id }
     }
 
+    func shortcutConflictTitle(for shortcut: KeyboardShortcut) -> String? {
+        for case let provider as ShortcutConflictProviding in modules {
+            if let title = provider.shortcutConflictTitle(for: shortcut) {
+                return title
+            }
+        }
+        return nil
+    }
+
     public func startAll() {
         for module in modules where settings.isModuleEnabled(id: module.id) {
             module.start()

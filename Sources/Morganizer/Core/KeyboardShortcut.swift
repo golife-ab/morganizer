@@ -145,7 +145,11 @@ public struct KeyboardShortcut: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Fixed Morganizer shortcuts that custom bindings must not reuse.
+protocol ShortcutConflictProviding {
+    func shortcutConflictTitle(for shortcut: KeyboardShortcut) -> String?
+}
+
+/// Morganizer shortcuts that custom bindings must not reuse.
 public enum MorganizerReservedShortcut {
     public static let toggleIsland = KeyboardShortcut(
         keyCode: 49,
@@ -160,8 +164,11 @@ public enum MorganizerReservedShortcut {
         modifiers: UInt32(controlKey | optionKey)
     )
 
-    public static func title(for shortcut: KeyboardShortcut) -> String? {
-        if shortcut == toggleIsland { return "the island" }
+    public static func title(
+        for shortcut: KeyboardShortcut,
+        islandToggleShortcut: KeyboardShortcut? = SettingsStore.shared.islandToggleShortcut
+    ) -> String? {
+        if shortcut == islandToggleShortcut { return "the island" }
         if shortcut == clipboardHistory { return "Clipboard History" }
         if shortcut == windowUndo { return "Window Undo" }
         return nil

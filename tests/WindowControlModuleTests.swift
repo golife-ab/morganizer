@@ -529,7 +529,10 @@ private final class MockWindowControlHotkey: WindowControlHotkeyRegistering {
     private(set) var registeredHistory: [WindowControlShortcutSet] = []
 
     @discardableResult
-    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
+    func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction>
+    ) -> Set<WindowControlAction> {
         registerCount += 1
         lastRegistered = shortcuts
         registeredHistory.append(shortcuts)

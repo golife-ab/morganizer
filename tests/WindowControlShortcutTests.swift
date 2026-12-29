@@ -100,6 +100,20 @@ final class WindowControlShortcutTests: XCTestCase {
         XCTAssertEqual(reloaded.moveToNextDisplay?.displayString, "⌃⌘N")
     }
 
+    func testReloadRepairsCustomIslandConflictAndPreservesOtherCustomBindings() {
+        let island = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(optionKey))
+        var saved = WindowControlShortcutSet.defaults
+        saved.center = island
+        saved.moveToNextDisplay = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(optionKey))
+        saved.snapLeftHalf = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(optionKey))
+        store.save(saved)
+        SettingsStore(defaults: defaults).islandToggleShortcut = island
+
+        var expected = saved
+        expected.center = WindowControlShortcutSet.defaults.center
+        XCTAssertEqual(store.load(), expected)
+    }
+
     func testInvalidStoredJSONFallsBackToDefaults() {
         defaults.set(Data("not-json".utf8), forKey: WindowControlShortcutStore.defaultsKey)
         XCTAssertEqual(store.load(), .defaults)
@@ -168,10 +182,145 @@ final class WindowControlShortcutTests: XCTestCase {
             WindowControlShortcutConflict.message(
                 for: MorganizerReservedShortcut.toggleIsland,
                 assigning: .center,
-                in: .defaults
+                in: .defaults,
+                islandToggleShortcut: MorganizerReservedShortcut.toggleIsland
             ),
             "Already used by the island."
         )
+    }
+
+    func testChangingIslandShortcutUpdatesWindowControlReservations() {
+        let settings = SettingsStore(defaults: defaults)
+        let module = WindowControlModule(
+            system: InactiveWindowControlSystem(),
+            hotkey: RecordingHotkey(),
+            resizeTap: ShortcutTestResizeTap(),
+            arrowTap: ShortcutTestArrowTap(),
+            dragTap: ShortcutTestDragTap(),
+            preview: ShortcutTestPreview(),
+            defaults: defaults
+        )
+        let optionSpace = MorganizerReservedShortcut.toggleIsland
+        let custom = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(optionKey))
+        XCTAssertEqual(module.applyShortcut(optionSpace, for: .center), "Already used by the island.")
+
+        settings.islandToggleShortcut = custom
+        XCTAssertEqual(module.applyShortcut(custom, for: .center), "Already used by the island.")
+        XCTAssertNil(module.applyShortcut(optionSpace, for: .center))
+        XCTAssertEqual(store.load().center, optionSpace)
+
+        var storedConflict = WindowControlShortcutSet.defaults
+        storedConflict.center = custom
+        store.save(storedConflict)
+        XCTAssertEqual(store.load(), .defaults)
+    }
+
+    func testIslandRejectsSavedWindowControlShortcutsBeforeAndAfterDisablingModule() {
+        let settings = SettingsStore(defaults: defaults)
+        let original = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(optionKey))
+        settings.islandToggleShortcut = original
+        let optionSpace = MorganizerReservedShortcut.toggleIsland
+        var saved = WindowControlShortcutSet.defaults
+        saved.center = optionSpace
+        store.save(saved)
+
+        let module = WindowControlModule(
+            system: InactiveWindowControlSystem(),
+            hotkey: RecordingHotkey(),
+            resizeTap: ShortcutTestResizeTap(),
+            arrowTap: ShortcutTestArrowTap(),
+            dragTap: ShortcutTestDragTap(),
+            preview: ShortcutTestPreview(),
+            defaults: defaults
+        )
+        let registry = ModuleRegistry(settings: settings)
+        registry.register(module)
+        registry.startAll()
+        defer { registry.stopAll() }
+
+        let hotkey = ShortcutTestIslandHotkey()
+        let controller = IslandHotkeyController(
+            settings: settings,
+            hotkey: hotkey,
+            extraConflictTitle: registry.shortcutConflictTitle(for:)
+        )
+        controller.start()
+
+        XCTAssertTrue(module.isEnabled)
+        XCTAssertEqual(controller.apply(saved.moveToNextDisplay!), "Already used by Move to Next Display.")
+        XCTAssertEqual(controller.resetToDefault(), "Already used by Center Window.")
+
+        settings.setModuleEnabled(id: module.id, enabled: false)
+        XCTAssertFalse(module.isEnabled)
+        XCTAssertEqual(controller.apply(saved.moveToNextDisplay!), "Already used by Move to Next Display.")
+        XCTAssertEqual(controller.apply(optionSpace), "Already used by Center Window.")
+        XCTAssertEqual(controller.resetToDefault(), "Already used by Center Window.")
+        XCTAssertEqual(hotkey.attempts, [original])
+        XCTAssertEqual(hotkey.unregisterCount, 0)
+        XCTAssertEqual(settings.islandToggleShortcut, original)
+        XCTAssertEqual(SettingsStore(defaults: defaults).islandToggleShortcut, original)
+    }
+
+    func testSanitizationPreservesCustomShortcutsWhenIslandUsesAWindowDefault() {
+        let island = WindowControlShortcutSet.defaults.moveToNextDisplay!
+        SettingsStore(defaults: defaults).islandToggleShortcut = island
+        var saved = WindowControlShortcutSet.defaults
+        saved.center = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(optionKey))
+        saved.forceSixteenNine = MorganizerReservedShortcut.windowUndo
+        store.save(saved)
+
+        var expected = saved
+        expected.forceSixteenNine = WindowControlShortcutSet.defaults.forceSixteenNine
+        XCTAssertEqual(saved.sanitized(islandToggleShortcut: island), expected)
+        XCTAssertEqual(store.load(), expected)
+
+        let hotkey = RecordingHotkey()
+        let module = WindowControlModule(
+            system: InactiveWindowControlSystem(),
+            hotkey: hotkey,
+            resizeTap: ShortcutTestResizeTap(),
+            arrowTap: ShortcutTestArrowTap(),
+            dragTap: ShortcutTestDragTap(),
+            preview: ShortcutTestPreview(),
+            defaults: defaults
+        )
+        module.start()
+        defer { module.stop() }
+        XCTAssertEqual(hotkey.lastRegistered, expected)
+        XCTAssertEqual(hotkey.lastExcluded, [.moveToNextDisplay])
+    }
+
+    func testResetKeepsBindingWhoseDefaultIsUsedByIslandAndResetsOtherBindings() {
+        SettingsStore(defaults: defaults).islandToggleShortcut = WindowControlShortcutSet.defaults.moveToNextDisplay!
+        var saved = WindowControlShortcutSet.defaults
+        saved.moveToNextDisplay = WindowControlShortcutSet.defaults.center
+        saved.center = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(optionKey))
+        saved.forceSixteenNine = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(optionKey))
+        store.save(saved)
+
+        let hotkey = RecordingHotkey()
+        let module = WindowControlModule(
+            system: InactiveWindowControlSystem(),
+            hotkey: hotkey,
+            resizeTap: ShortcutTestResizeTap(),
+            arrowTap: ShortcutTestArrowTap(),
+            dragTap: ShortcutTestDragTap(),
+            preview: ShortcutTestPreview(),
+            defaults: defaults
+        )
+        module.start()
+        defer { module.stop() }
+
+        XCTAssertEqual(module.resetShortcutsToDefaults(), [
+            .moveToNextDisplay: "Could not reset to ⌃⌥M. Already used by the island.",
+            .center: "Could not reset to ⌃⌥C. Already used by Move to Next Display."
+        ])
+        var expected = saved
+        expected.forceSixteenNine = WindowControlShortcutSet.defaults.forceSixteenNine
+        XCTAssertEqual(module.shortcuts, expected)
+        XCTAssertEqual(store.load(), expected)
+        XCTAssertEqual(hotkey.lastRegistered, expected)
+        XCTAssertEqual(hotkey.lastExcluded, [])
     }
 
     func testRejectsShortcutWithoutRequiredModifier() {
@@ -411,17 +560,37 @@ final class WindowControlShortcutTests: XCTestCase {
     }
 }
 
+private final class ShortcutTestIslandHotkey: GlobalHotkeyRegistering {
+    var onPressed: (() -> Void)?
+    private(set) var attempts: [KeyboardShortcut] = []
+    private(set) var unregisterCount = 0
+
+    func register(keyCode: UInt32, modifiers: UInt32) -> Bool {
+        attempts.append(KeyboardShortcut(keyCode: keyCode, modifiers: modifiers))
+        return true
+    }
+
+    func unregister() {
+        unregisterCount += 1
+    }
+}
+
 private final class RecordingHotkey: WindowControlHotkeyRegistering {
     var onAction: ((WindowControlAction) -> Void)?
     var failNextActions: Set<WindowControlAction> = []
     private(set) var registerCount = 0
     private(set) var unregisterCount = 0
     private(set) var lastRegistered: WindowControlShortcutSet?
+    private(set) var lastExcluded: Set<WindowControlAction> = []
 
     @discardableResult
-    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
+    func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction>
+    ) -> Set<WindowControlAction> {
         registerCount += 1
         lastRegistered = shortcuts
+        lastExcluded = unavailable
         if !failNextActions.isEmpty {
             let failed = failNextActions
             failNextActions = []

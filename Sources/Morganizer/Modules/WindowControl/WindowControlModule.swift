@@ -3,7 +3,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-public final class WindowControlModule: MorganizerModule {
+public final class WindowControlModule: MorganizerModule, ShortcutConflictProviding {
     public let id = "window-control"
     public let title = "Windows"
     public let systemImage = "macwindow.on.rectangle"
@@ -162,6 +162,10 @@ public final class WindowControlModule: MorganizerModule {
         shortcuts.isEnabled(action)
     }
 
+    func shortcutConflictTitle(for shortcut: KeyboardShortcut) -> String? {
+        WindowControlAction.allCases.first { shortcuts[$0] == shortcut }?.settingsTitle
+    }
+
     func registrationFailureMessage(for action: WindowControlAction) -> String? {
         guard registrationFailures.contains(action) else { return nil }
         return "Could not register this shortcut. It may already be in use."
@@ -187,7 +191,8 @@ public final class WindowControlModule: MorganizerModule {
         if let message = WindowControlShortcutConflict.message(
             for: shortcut,
             assigning: action,
-            in: shortcuts
+            in: shortcuts,
+            islandToggleShortcut: store.islandToggleShortcut
         ) {
             return message
         }
@@ -199,9 +204,9 @@ public final class WindowControlModule: MorganizerModule {
         next[action] = shortcut
 
         if isRunning && !isRecordingShortcut {
-            let failures = hotkey.register(next)
+            let failures = registerHotkeys(next)
             if failures.contains(action) {
-                registrationFailures = hotkey.register(shortcuts)
+                registrationFailures = registerHotkeys(shortcuts)
                 return "Could not register this shortcut. It may already be in use."
             }
             registrationFailures = failures
@@ -216,7 +221,7 @@ public final class WindowControlModule: MorganizerModule {
         next[action] = nil
         persist(next)
         if isRunning && !isRecordingShortcut {
-            registrationFailures = hotkey.register(next)
+            registrationFailures = registerHotkeys(next)
         }
     }
 
@@ -226,19 +231,20 @@ public final class WindowControlModule: MorganizerModule {
         next.setEnabled(enabled, for: action)
         persist(next)
         if isRunning && !isRecordingShortcut {
-            registrationFailures = hotkey.register(next)
+            registrationFailures = registerHotkeys(next)
         }
         syncArrowTap()
         syncDragTap()
     }
 
-    func resetShortcutsToDefaults() {
-        persist(.defaults)
-        if isRunning && !isRecordingShortcut {
-            registrationFailures = hotkey.register(.defaults)
-        }
+    @discardableResult
+    func resetShortcutsToDefaults() -> [WindowControlAction: String] {
+        let (next, messages) = shortcuts.resettingToDefaults(islandToggleShortcut: store.islandToggleShortcut)
+        persist(next)
+        registerHotkeysIfNeeded()
         syncArrowTap()
         syncDragTap()
+        return messages
     }
 
     func setSymmetricResizeEnabled(_ enabled: Bool) {
@@ -422,7 +428,12 @@ public final class WindowControlModule: MorganizerModule {
 
     private func registerHotkeysIfNeeded() {
         guard isRunning, !isRecordingShortcut else { return }
-        registrationFailures = hotkey.register(shortcuts)
+        registrationFailures = registerHotkeys(shortcuts)
+    }
+
+    private func registerHotkeys(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> {
+        let unavailable = shortcuts.unavailableActions(islandToggleShortcut: store.islandToggleShortcut)
+        return hotkey.register(shortcuts, excluding: unavailable).union(unavailable)
     }
 
     private func syncResizeTap() {

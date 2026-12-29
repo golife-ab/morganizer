@@ -44,7 +44,10 @@ private final class SnapMockSystem: WindowControlSystemBridging {
 
 private final class SnapMockHotkey: WindowControlHotkeyRegistering {
     var onAction: ((WindowControlAction) -> Void)?
-    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> { [] }
+    func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction>
+    ) -> Set<WindowControlAction> { [] }
     func unregister() {}
     func press(_ action: WindowControlAction) { onAction?(action) }
 }

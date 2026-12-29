@@ -393,15 +393,37 @@ public struct WindowControlShortcutSet: Codable, Equatable, Sendable {
         }.joined(separator: "  ")
     }
 
-    public func sanitized() -> WindowControlShortcutSet {
+    public func sanitized(
+        islandToggleShortcut: KeyboardShortcut = SettingsStore.shared.islandToggleShortcut
+    ) -> WindowControlShortcutSet {
         var result = self
+        if Self.defaults.hasReservedConflict(islandToggleShortcut: islandToggleShortcut)
+            || WindowControlAction.allCases.contains(where: { self[$0] == islandToggleShortcut }) {
+            let unavailable = unavailableActions(islandToggleShortcut: islandToggleShortcut)
+            var used = Set(
+                WindowControlAction.allCases
+                    .filter { !unavailable.contains($0) }
+                    .compactMap { self[$0] }
+            )
+            for action in WindowControlAction.allCases where unavailable.contains(action) {
+                guard let fallback = Self.defaults[action] else {
+                    result[action] = nil
+                    continue
+                }
+                if MorganizerReservedShortcut.title(for: fallback, islandToggleShortcut: islandToggleShortcut) == nil,
+                   used.insert(fallback).inserted {
+                    result[action] = fallback
+                }
+            }
+            return result
+        }
         for action in WindowControlAction.allCases {
             guard let shortcut = result[action] else { continue }
             if !shortcut.isValid {
                 result[action] = Self.defaults[action]
             }
         }
-        if result.hasInternalConflict || result.hasReservedConflict {
+        if result.hasInternalConflict || result.hasReservedConflict(islandToggleShortcut: islandToggleShortcut) {
             var restored = Self.defaults
             for action in WindowControlAction.allCases {
                 restored.setEnabled(result.isEnabled(action), for: action)
@@ -411,15 +433,57 @@ public struct WindowControlShortcutSet: Codable, Equatable, Sendable {
         return result
     }
 
+    func unavailableActions(islandToggleShortcut: KeyboardShortcut) -> Set<WindowControlAction> {
+        var used = Set<KeyboardShortcut>()
+        return Set(WindowControlAction.allCases.filter { action in
+            guard let shortcut = self[action] else { return false }
+            return !shortcut.isValid
+                || MorganizerReservedShortcut.title(for: shortcut, islandToggleShortcut: islandToggleShortcut) != nil
+                || !used.insert(shortcut).inserted
+        })
+    }
+
+    func resettingToDefaults(islandToggleShortcut: KeyboardShortcut)
+        -> (shortcuts: WindowControlShortcutSet, messages: [WindowControlAction: String]) {
+        let actions = WindowControlAction.allCases
+        var messages: [WindowControlAction: String] = [:]
+        for action in actions {
+            guard let shortcut = Self.defaults[action] else { continue }
+            if let title = MorganizerReservedShortcut.title(for: shortcut, islandToggleShortcut: islandToggleShortcut) {
+                messages[action] = "Could not reset to \(shortcut.displayString). Already used by \(title)."
+            }
+        }
+
+        // A retained custom binding can also occupy another action's default.
+        var retained = Array(messages.keys)
+        while let action = retained.popLast() {
+            for other in actions where messages[other] == nil && Self.defaults[other] == self[action] {
+                let occupied = self[action]?.displayString ?? "None"
+                messages[other] = "Could not reset to \(occupied). Already used by \(action.settingsTitle)."
+                retained.append(other)
+            }
+        }
+
+        var result = self
+        for action in actions where messages[action] == nil {
+            result[action] = Self.defaults[action]
+        }
+        return (result, messages)
+    }
+
     public var hasInternalConflict: Bool {
         let values = WindowControlAction.allCases.compactMap { self[$0] }
         return Set(values).count != values.count
     }
 
     public var hasReservedConflict: Bool {
+        hasReservedConflict(islandToggleShortcut: SettingsStore.shared.islandToggleShortcut)
+    }
+
+    private func hasReservedConflict(islandToggleShortcut: KeyboardShortcut) -> Bool {
         WindowControlAction.allCases.contains { action in
             guard let shortcut = self[action] else { return false }
-            return MorganizerReservedShortcut.title(for: shortcut) != nil
+            return MorganizerReservedShortcut.title(for: shortcut, islandToggleShortcut: islandToggleShortcut) != nil
         }
     }
 
@@ -473,12 +537,13 @@ public enum WindowControlShortcutConflict {
     public static func message(
         for shortcut: KeyboardShortcut,
         assigning action: WindowControlAction,
-        in set: WindowControlShortcutSet
+        in set: WindowControlShortcutSet,
+        islandToggleShortcut: KeyboardShortcut = SettingsStore.shared.islandToggleShortcut
     ) -> String? {
         guard shortcut.isValid else {
             return "Use Control, Option, or Command."
         }
-        if let reserved = MorganizerReservedShortcut.title(for: shortcut) {
+        if let reserved = MorganizerReservedShortcut.title(for: shortcut, islandToggleShortcut: islandToggleShortcut) {
             return "Already used by \(reserved)."
         }
         for other in WindowControlAction.allCases where other != action {
@@ -499,6 +564,10 @@ public struct WindowControlShortcutStore {
         self.defaults = defaults
     }
 
+    var islandToggleShortcut: KeyboardShortcut {
+        SettingsStore.loadIslandToggleShortcut(defaults: defaults)
+    }
+
     public func load() -> WindowControlShortcutSet {
         guard let data = defaults.data(forKey: Self.defaultsKey) else {
             return .defaults
@@ -506,7 +575,7 @@ public struct WindowControlShortcutStore {
         guard let decoded = try? JSONDecoder().decode(WindowControlShortcutSet.self, from: data) else {
             return .defaults
         }
-        return decoded.sanitized()
+        return decoded.sanitized(islandToggleShortcut: islandToggleShortcut)
     }
 
     public func save(_ shortcuts: WindowControlShortcutSet) {
@@ -515,6 +584,6 @@ public struct WindowControlShortcutStore {
     }
 
     public func reset() {
-        save(.defaults)
+        save(load().resettingToDefaults(islandToggleShortcut: islandToggleShortcut).shortcuts)
     }
 }

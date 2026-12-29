@@ -425,6 +425,9 @@ private final class TrustedWindowControlSystem: WindowControlSystemBridging {
 
 private final class SilentWindowControlHotkey: WindowControlHotkeyRegistering {
     var onAction: ((WindowControlAction) -> Void)?
-    func register(_ shortcuts: WindowControlShortcutSet) -> Set<WindowControlAction> { [] }
+    func register(
+        _ shortcuts: WindowControlShortcutSet,
+        excluding unavailable: Set<WindowControlAction>
+    ) -> Set<WindowControlAction> { [] }
     func unregister() {}
 }

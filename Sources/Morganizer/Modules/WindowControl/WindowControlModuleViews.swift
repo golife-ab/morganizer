@@ -82,8 +82,7 @@ struct WindowControlSettingsView: View {
                 recorderRow(action)
             }
             Button("Reset to Defaults") {
-                module.resetShortcutsToDefaults()
-                messages = [:]
+                messages = module.resetShortcutsToDefaults()
             }
             Toggle("Symmetric resize", isOn: symmetricResizeBinding)
             Picker("Symmetric resize modifier", selection: symmetricResizeModifierBinding) {

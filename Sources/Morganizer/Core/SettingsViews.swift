@@ -5,6 +5,7 @@ struct SettingsRootView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var registry: ModuleRegistry
     @ObservedObject var appUpdater: AppUpdater
+    let islandHotkey: IslandHotkeyController
 
     static let size = CGSize(width: 600, height: 540)
     @State private var selection = "general"
@@ -36,7 +37,7 @@ struct SettingsRootView: View {
                         ModuleSettingsTab(module: module, settings: settings)
                             .id(module.id)
                     } else {
-                        GeneralSettingsTab(settings: settings, appUpdater: appUpdater)
+                        GeneralSettingsTab(settings: settings, appUpdater: appUpdater, islandHotkey: islandHotkey)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -74,6 +75,8 @@ struct SettingsRootView: View {
 private struct GeneralSettingsTab: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var appUpdater: AppUpdater
+    let islandHotkey: IslandHotkeyController
+    @State private var shortcutError: String?
 
     var body: some View {
         Form {
@@ -96,13 +99,33 @@ private struct GeneralSettingsTab: View {
                     .foregroundStyle(MorganizerTheme.ColorToken.settingsSecondaryText)
             }
             Section("Keyboard shortcut") {
-                LabeledContent("Toggle island") {
-                    Text("⌥ Space")
-                        .fontWeight(.medium)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent("Toggle island") {
+                        ShortcutRecorder(
+                            shortcut: settings.islandToggleShortcut,
+                            onRecordingChanged: { recording in
+                                if recording {
+                                    shortcutError = nil
+                                    islandHotkey.beginRecording()
+                                } else {
+                                    islandHotkey.endRecording()
+                                }
+                            },
+                            onRejected: { shortcutError = $0 },
+                            onCommit: { shortcutError = islandHotkey.apply($0) }
+                        )
+                    }
+                    if let shortcutError {
+                        Text(shortcutError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                Button("Reset to Default") {
+                    shortcutError = islandHotkey.resetToDefault()
+                }
+                .disabled(settings.islandToggleShortcut == MorganizerReservedShortcut.toggleIsland)
             }
             Section("Accessibility") {
                 AccessibilitySettingsStatusView(showsSetupButton: false)
