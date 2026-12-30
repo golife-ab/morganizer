@@ -28,7 +28,6 @@ public final class HUDModule: MorganizerModule {
     private var refreshInFlight = false
     private var isRunning = true
     private var lastVolume: HUDVolumeSnapshot?
-    private var lastBrightness: HUDBrightnessSnapshot?
     private var overlayHideWork: DispatchWorkItem?
     private let overlayDuration: TimeInterval = 1.8
 
@@ -155,6 +154,9 @@ public final class HUDModule: MorganizerModule {
     }
 
     func setBrightnessScalar(_ scalar: Float) {
+        if isRunning && brightness.canControl && scalar != brightness.scalar {
+            pulseOverlay()
+        }
         workQueue.async { [weak self] in
             guard let self else { return }
             self.brightnessController.setBrightnessScalar(scalar)
@@ -164,7 +166,6 @@ public final class HUDModule: MorganizerModule {
 
     private func publishSnapshots(volume: HUDVolumeSnapshot, brightness: HUDBrightnessSnapshot) {
         let volumeChanged = lastVolume.map { $0 != volume } ?? false
-        let brightnessChanged = lastBrightness.map { $0 != brightness } ?? false
         if self.volume != volume {
             self.volume = volume
         }
@@ -172,8 +173,8 @@ public final class HUDModule: MorganizerModule {
             self.brightness = brightness
         }
         lastVolume = volume
-        lastBrightness = brightness
-        if volumeChanged || brightnessChanged {
+        // Polling cannot distinguish ambient light adjustments from external controls.
+        if volumeChanged {
             pulseOverlay()
         }
     }

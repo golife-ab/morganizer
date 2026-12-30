@@ -1,3 +1,4 @@
+import Combine
 import CoreAudio
 import CoreGraphics
 import SwiftUI
@@ -116,6 +117,29 @@ final class HUDModuleTests: XCTestCase {
         XCTAssertEqual(module.title, "HUD")
         _ = module.compactContent()
         _ = module.expandedContent()
+    }
+
+    func testExternalBrightnessUpdatesSilentlyButSliderShowsOverlay() {
+        let brightness = MockBrightnessController()
+        let module = HUDModule(volumeController: MockVolumeController(), brightnessController: brightness)
+        defer { module.stop() }
+
+        func refreshAndWait(for scalar: Float) {
+            let updated = expectation(description: "brightness updated")
+            let subscription = module.$brightness.first { $0.scalar == scalar }.sink { _ in
+                DispatchQueue.main.async { updated.fulfill() }
+            }
+            module.refresh()
+            wait(for: [updated], timeout: 2)
+            subscription.cancel()
+        }
+
+        refreshAndWait(for: 0.75)
+        brightness.snapshotValue = HUDBrightnessSnapshot(scalar: 0.2, canControl: true)
+        refreshAndWait(for: 0.2)
+        XCTAssertFalse(module.showsCompactLiveActivity)
+        module.setBrightnessScalar(0.5)
+        XCTAssertTrue(module.showsCompactLiveActivity)
     }
 
     func testOverlayActivatesAfterVolumeChange() {
